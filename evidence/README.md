@@ -87,3 +87,15 @@ tokens, not usage.
 NIRIUM_PAYER_KEYPAIR=<path> PAY_TO=<wallet> node solana/sdk/examples/decision-selftest.mjs --ref selftest-2026-11-27-sol-decision
 ```
 
+Both were anchored on the Nirium testnet node on 27 Nov 2026 and are the same documents as the
+files above (same `content_sha256`): DENY [`QmT4qw5QpF2ffB2o1BQcpbGQDG8gRuu7bzDJqFhPU1VUkb`](https://gateway.pinata.cloud/ipfs/QmT4qw5QpF2ffB2o1BQcpbGQDG8gRuu7bzDJqFhPU1VUkb), WAIT
+[`QmWccVYqxr7SUrZiaF5RQur6og8eBirKnGYrXivD9d25w3`](https://gateway.pinata.cloud/ipfs/QmWccVYqxr7SUrZiaF5RQur6og8eBirKnGYrXivD9d25w3). On 28 Nov 2026 both were checked again with the published npm
+package `nirium-solana@0.3.0`, the first version that exports `nirium-solana/decision`: `verifyDecision`
+passes 10 of 10 on each, and a copy with the outcome changed to ALLOWED, or with a different amount,
+fails.
+
+```bash
+npm i nirium-solana@0.3.0
+node --input-type=module -e "import { verifyDecision } from 'nirium-solana/decision'; const doc = await (await fetch('https://gateway.pinata.cloud/ipfs/QmT4qw5QpF2ffB2o1BQcpbGQDG8gRuu7bzDJqFhPU1VUkb')).json(); console.log((await verifyDecision(doc)).ok)"
+```
+
