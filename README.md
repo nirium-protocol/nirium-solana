@@ -6,7 +6,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 Pay and charge with x402 on Solana, refuse a payment before it is signed, and keep a receipt
-that says what the payment was for.
+that says what the payment was for, for x402 payments and for direct USDC transfers.
 
 The chain already shows who paid whom, how much, and when. A Nirium receipt adds what the chain
 does not keep: which order a payment was for and who declared it, signed by the payer and bound
@@ -21,6 +21,7 @@ same receipt format and the same pre-sign policy contract to Solana.
 | Piece | Devnet | Mainnet |
 |---|---|---|
 | Receipt verifier (`solana/verify-svm-receipt.mjs`) | yes | yes, one team self-test payment |
+| Receipt for a direct transfer (no x402) | yes, with and without a Memo | not yet |
 | Pre-sign policy (`solana/policy/`) | yes, DENY / WAIT / ALLOW runs | yes, one team self-test purchase (ALLOWED, SIGNED) |
 | Pay and charge library (`solana/sdk/`) | yes | yes, the same purchase, with the published npm package |
 | x402 market (`solana/market/`) | yes | live on Fly; one team self-test sale so far |
@@ -34,7 +35,7 @@ They are labeled `selftest` and are not usage. Nothing here has had an external 
 |---|---|
 | [`docs/payment-binding-v1.md`](docs/payment-binding-v1.md) | The receipt format and what a verifier checks |
 | [`docs/decision-receipt-v1.md`](docs/decision-receipt-v1.md) | Decision receipts: a payer-signed record of what the pre-sign policy decided, including payments it refused (DENY, WAIT), which leave nothing on-chain |
-| [`solana/verify-svm-core.mjs`](solana/verify-svm-core.mjs) | Checks a receipt against an SPL `TransferChecked`: tx signature, top-level instruction index, Memo, payer signature. The one verifier: the CLI, `verifyReceipt` and the browser run this file |
+| [`solana/verify-svm-core.mjs`](solana/verify-svm-core.mjs) | Checks a receipt against an SPL `TransferChecked`: tx signature, top-level instruction index, Memo (the x402 nonce, or for a direct transfer the stated Memo or none), payer signature. The one verifier: the CLI, `verifyReceipt` and the browser run this file |
 | [`solana/verify-svm-receipt.mjs`](solana/verify-svm-receipt.mjs) | The command line for it (`npx -p nirium-solana nirium-verify-svm receipt.json`) |
 | [`solana/sdk/`](solana/sdk/README.md) | The library: `x402Serve` to charge, `createX402Fetch` to pay (with an optional policy), `bindReceipt` and `verifyReceipt` |
 | [`solana/policy/`](solana/policy/README.md) | Pre-sign policy: the transaction is decoded and checked, then your policy decides; a refused payment is never signed |

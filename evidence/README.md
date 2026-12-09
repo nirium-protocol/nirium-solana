@@ -99,3 +99,18 @@ npm i nirium-solana@0.3.0
 node --input-type=module -e "import { verifyDecision } from 'nirium-solana/decision'; const doc = await (await fetch('https://gateway.pinata.cloud/ipfs/QmT4qw5QpF2ffB2o1BQcpbGQDG8gRuu7bzDJqFhPU1VUkb')).json(); console.log((await verifyDecision(doc)).ok)"
 ```
 
+## Direct transfers (no x402) on devnet, 2026-12-09
+
+`solana/sdk/examples/direct-selftest.mjs`: the payer sends USDC straight to the payTo wallet (no x402,
+no facilitator), then `bindReceipt({ mode: "direct" })` binds a payer-signed receipt to that exact
+transfer. Another team wallet paid the network fee, to show a sponsored fee; the payer still signed
+as the transfer authority. Test tokens only.
+
+| Network | Transaction | Memo | Amount | Receipt | Verifier |
+|---|---|---|---|---|---|
+| Solana devnet | [`ArJCzs1Y…aRn`](https://explorer.solana.com/tx/ArJCzs1YT53DvmVNJ95j4vcvtQtAagpMEerZfZ1EaLrivJLurSoYJacgJaTBXYAYzmiWrqYgpwQo4JxhEa1maRn?cluster=devnet) | `selftest-2026-12-09-sol-direct-01` | 0.01 USDC | `2026-12-09/solana-devnet-direct-memo-binding.json` | VALID, payer-signed |
+| Solana devnet | [`5WGuxzN2…JqR`](https://explorer.solana.com/tx/5WGuxzN2GGHxTaEqu78sRCBCEYmsh8wzZH3pofRnXbabyCA3XYhjcXZz29Jq7BtUsx4eKZrYkh1Kd7x6ZrLhTJqR?cluster=devnet) | none (`"memo": null`) | 0.01 USDC | `2026-12-09/solana-devnet-direct-nomemo-binding.json` | VALID, payer-signed |
+
+Altered copies of the first receipt failed for the expected reason (amount: hash, transfer amount
+and balance delta; memo: hash and Memo text). The published `nirium-solana@0.3.1` verifier refuses a
+direct receipt as bad input (`missing record.payment.x402.nonce`) instead of passing it.

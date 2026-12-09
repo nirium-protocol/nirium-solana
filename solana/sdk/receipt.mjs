@@ -1,6 +1,9 @@
-// bindReceipt(): builds a "nirium-payment-binding-v1" receipt for a settled x402 payment on
-// Solana, bound to the top-level TransferChecked (by index) and its Memo, and signs it as the
-// payer when a signer is given. Format: docs/payment-binding-v1.md.
+// bindReceipt(): builds a "nirium-payment-binding-v1" receipt for a settled payment on Solana,
+// bound to the top-level TransferChecked (by index) and its Memo, and signs it as the payer when
+// a signer is given. Format: docs/payment-binding-v1.md.
+//   mode "x402" (default): an x402 `exact` payment; the Memo is the x402 nonce.
+//   mode "direct": any other USDC transfer (a wallet send, a backend paying a supplier,
+//                  Solana Pay); the receipt states the Memo text, or null when there is none.
 //
 // The receipt adds what the chain does not keep: who declared the payment and what it was for
 // (`purpose`). It does not prove delivery.
@@ -16,7 +19,8 @@ const MEMO = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
  * @param {string} o.tx        settled tx signature (PAYMENT-RESPONSE `transaction`)
  * @param {string} o.network   CAIP-2 (devnet or mainnet)
  * @param {string} o.ref       order reference (purpose.ref); normally equal to the on-chain Memo
- * @param {string} [o.resource] the paid URL
+ * @param {"x402"|"direct"} [o.mode] default "x402"; "direct" for a transfer that was not an x402 payment
+ * @param {string} [o.resource] the paid URL (x402 only)
  * @param {string} [o.note]    short, no personal data
  * @param {string[]} [o.labels] e.g. ["selftest"]; default []
  * @param {object} [o.signer]  the payer as a @solana/kit MessagePartialSigner ({ address, signMessages }),
@@ -29,6 +33,9 @@ const MEMO = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 export async function bindReceipt(o) {
   const net = getNetwork(o.network);
   if (typeof o.ref !== "string" || !o.ref.trim()) throw new Error("bindReceipt: ref (purpose.ref) is required");
+  const mode = o.mode ?? "x402";
+  if (mode !== "x402" && mode !== "direct") throw new Error(`bindReceipt: mode must be "x402" or "direct", got ${JSON.stringify(o.mode)}`);
+  if (mode === "direct" && o.resource !== undefined) throw new Error("bindReceipt: resource applies to x402 receipts only");
   const rpc = o.rpcUrl ?? net.rpc;
 
   let tx = null;
@@ -52,7 +59,9 @@ export async function bindReceipt(o) {
   const info = ixs[index].parsed.info;
   if (!info.authority || info.multisigAuthority) throw new Error("multisig authority is not supported");
   const memos = ixs.filter((i) => i.programId === MEMO);
-  if (memos.length !== 1 || typeof memos[0].parsed !== "string") throw new Error(`expected exactly one top-level Memo, found ${memos.length}`);
+  if (mode === "x402" && memos.length !== 1) throw new Error(`expected exactly one top-level Memo, found ${memos.length}`);
+  if (memos.length > 1) throw new Error(`expected at most one top-level Memo, found ${memos.length}`);
+  if (memos.length === 1 && typeof memos[0].parsed !== "string") throw new Error("the top-level Memo is not readable text");
 
   const keys = tx.transaction.message.accountKeys;
   const destIdx = keys.findIndex((k) => k.pubkey === info.destination);
@@ -61,8 +70,15 @@ export async function bindReceipt(o) {
   if (!to) throw new Error("could not determine the payTo wallet; pass `to`");
   if (destOwner && to !== destOwner) throw new Error(`to ${to} is not the owner of the destination token account (${destOwner})`);
 
-  const x402 = { nonce: memos[0].parsed, scheme: "exact" };
-  if (o.resource) x402.resource = o.resource;
+  // x402: the Memo is the x402 nonce. Direct: the receipt states the Memo text, or null.
+  let how;
+  if (mode === "x402") {
+    const x402 = { nonce: memos[0].parsed, scheme: "exact" };
+    if (o.resource) x402.resource = o.resource;
+    how = { x402 };
+  } else {
+    how = { memo: memos.length === 1 ? memos[0].parsed : null };
+  }
   const purpose = { ref: o.ref };
   if (o.note) purpose.note = o.note;
   const record = JSON.parse(canonicalize({
@@ -70,7 +86,7 @@ export async function bindReceipt(o) {
     payment: {
       amount: info.tokenAmount.amount, asset: info.mint, decimals: info.tokenAmount.decimals, from: info.authority,
       locator: { index, kind: "svm-top-level-ix", txVersion: tx.version === undefined ? "legacy" : tx.version },
-      network: o.network, to, tx: o.tx, x402,
+      network: o.network, to, tx: o.tx, ...how,
     },
     purpose,
   }));
