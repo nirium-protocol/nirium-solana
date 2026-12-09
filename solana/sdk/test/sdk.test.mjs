@@ -165,3 +165,43 @@ test("bindReceipt rebuilds the team's real devnet receipt from the chain, and re
   assert.equal((await verifyReceipt(doc, { requireSignature: false })).ok, true);
   await assert.rejects(bindReceipt({ tx: p.tx, network: p.network, ref: "x", signer: payer }), /not the transfer authority/);
 });
+
+test("bindReceipt mode direct: a transfer that was not an x402 payment, with and without a Memo (offline)", async () => {
+  // A local RPC answering from the recorded devnet self-test transaction (or a copy without its Memo).
+  const recorded = JSON.parse(readFileSync(new URL("../../fixtures/devnet-sdk-selftest-rpc.json", import.meta.url), "utf8"));
+  const MEMO_ID = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
+  let current = recorded;
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => { body += c; });
+    req.on("end", () => {
+      const { method, params } = JSON.parse(body);
+      const result = method === "getGenesisHash" ? current.genesis
+        : method === "getTransaction" && params[0] === current.tx.transaction.signatures[0] ? current.tx : null;
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ jsonrpc: "2.0", id: 1, result }));
+    });
+  });
+  const url = await listen(server);
+  try {
+    const tx = recorded.tx.transaction.signatures[0];
+    const nonce = recorded.tx.transaction.message.instructions.find((i) => i.programId === MEMO_ID).parsed;
+
+    const withMemo = await bindReceipt({ tx, network: DEVNET, ref: "invoice-7", mode: "direct", rpcUrl: url });
+    assert.equal(withMemo.record.payment.memo, nonce);
+    assert.equal(withMemo.record.payment.x402, undefined);
+    assert.equal(JSON.stringify(withMemo.record), JSON.stringify(JSON.parse(JSON.stringify(withMemo.record))));
+    assert.equal((await verifyReceipt(withMemo, { requireSignature: false, rpcUrl: url })).ok, true);
+
+    current = structuredClone(recorded);
+    current.tx.transaction.message.instructions = current.tx.transaction.message.instructions.filter((i) => i.programId !== MEMO_ID);
+    const noMemo = await bindReceipt({ tx, network: DEVNET, ref: "invoice-8", mode: "direct", rpcUrl: url });
+    assert.equal(noMemo.record.payment.memo, null);
+    assert.equal((await verifyReceipt(noMemo, { requireSignature: false, rpcUrl: url })).ok, true);
+    // Without a Memo, the x402 mode still refuses: there is no nonce to bind.
+    await assert.rejects(bindReceipt({ tx, network: DEVNET, ref: "x", rpcUrl: url }), /exactly one top-level Memo/);
+
+    await assert.rejects(bindReceipt({ tx, network: DEVNET, ref: "x", mode: "direct", resource: "https://a.example", rpcUrl: url }), /x402 receipts only/);
+    await assert.rejects(bindReceipt({ tx, network: DEVNET, ref: "x", mode: "card", rpcUrl: url }), /mode must be/);
+  } finally { server.close(); }
+});

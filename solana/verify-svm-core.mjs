@@ -25,12 +25,18 @@
 //   "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
 // }
 //
+// A direct transfer (no x402: a wallet send, a backend paying a supplier, Solana Pay) has no
+// `x402` block. It carries `"memo"` instead, the exact text of the transaction's top-level Memo,
+// or null when the transaction has no Memo. One of the two is required, never both:
+//       "memo": "order-42"            (direct, the tx has exactly one Memo with that text)
+//       "memo": null                  (direct, the tx has no top-level Memo)
+//
 // canonical() = keys sorted recursively, no whitespace, values as JSON.stringify
 // writes them; applied ONLY to `record`.
 // --no-sig skips the `agent` block (for third-party txs we did not sign); the
 // record hash and every on-chain check still run.
 //
-// Scope of this version: scheme "exact" only, top-level TransferChecked only
+// Scope of this version: x402 scheme "exact" or a direct transfer, top-level TransferChecked only
 // (a transfer that only exists as an inner/CPI instruction fails), single-key
 // authority only (multisig authority fails), Circle USDC only.
 // Not checked here: that no other binding claims the same (network, tx, index);
@@ -149,7 +155,14 @@ export async function verifyBinding(doc, { requireSig = true, rpc, txOverride } 
     if (p[k] === undefined || p[k] === null || p[k] === "") throw new Error(`missing record.payment.${k}`);
   }
   if (!p.locator || !Number.isInteger(p.locator.index)) throw new Error("missing or non-integer record.payment.locator.index");
-  if (typeof p.x402?.nonce !== "string") throw new Error("missing record.payment.x402.nonce");
+  // x402 receipt: the Memo is the x402 nonce. Direct receipt: `memo` states the Memo (or null).
+  const isX402 = p.x402 !== undefined;
+  if (isX402) {
+    if (typeof p.x402?.nonce !== "string") throw new Error("missing record.payment.x402.nonce");
+    if (Object.hasOwn(p, "memo")) throw new Error("record.payment has both x402 and memo; an x402 receipt keeps its Memo in x402.nonce");
+  } else if (!Object.hasOwn(p, "memo") || (p.memo !== null && typeof p.memo !== "string")) {
+    throw new Error("missing record.payment.x402 (x402 payment) or record.payment.memo (direct transfer: the Memo text, or null when the tx has no Memo)");
+  }
   if (typeof p.amount !== "string" || !/^[0-9]+$/.test(p.amount)) throw new Error("record.payment.amount must be a decimal string of base units");
   const net = NETWORKS[p.network];
   if (!net) throw new Error(`unsupported network ${p.network}`);
@@ -159,7 +172,7 @@ export async function verifyBinding(doc, { requireSig = true, rpc, txOverride } 
   add("version == nirium-payment-binding-v1", doc.version === VERSION, `version=${doc.version}`);
   add("network == record.payment.network", doc.network === p.network, `doc=${doc.network} payment=${p.network}`);
   add("locator.kind == svm-top-level-ix", p.locator.kind === "svm-top-level-ix", `kind=${p.locator.kind}`);
-  add("x402.scheme == exact", p.x402.scheme === "exact", `scheme=${p.x402.scheme}`);
+  if (isX402) add("x402.scheme == exact", p.x402.scheme === "exact", `scheme=${p.x402.scheme}`);
   const computed = contentSha256(doc.record);
   add("content_sha256 == sha256(canonical(record))", doc.content_sha256 === computed,
     `doc=${doc.content_sha256} computed=${computed}`);
@@ -228,9 +241,18 @@ export async function verifyBinding(doc, { requireSig = true, rpc, txOverride } 
 
     const memos = ixs.filter((i) => i.programId === MEMO_PROGRAM);
     const memoText = (i) => (typeof i.parsed === "string" ? i.parsed : null);
-    add("exactly one top-level Memo ix", memos.length === 1, `found ${memos.length}`);
-    add("Memo text == x402.nonce", memos.length === 1 && memoText(memos[0]) === p.x402.nonce,
-      `memo=${JSON.stringify(memos.map(memoText))} record=${JSON.stringify(p.x402.nonce)}`);
+    if (isX402) {
+      add("exactly one top-level Memo ix", memos.length === 1, `found ${memos.length}`);
+      add("Memo text == x402.nonce", memos.length === 1 && memoText(memos[0]) === p.x402.nonce,
+        `memo=${JSON.stringify(memos.map(memoText))} record=${JSON.stringify(p.x402.nonce)}`);
+    } else if (p.memo === null) {
+      add("no top-level Memo ix (payment.memo is null)", memos.length === 0,
+        `found ${memos.length}: ${JSON.stringify(memos.map(memoText))}`);
+    } else {
+      add("exactly one top-level Memo ix", memos.length === 1, `found ${memos.length}`);
+      add("Memo text == payment.memo", memos.length === 1 && memoText(memos[0]) === p.memo,
+        `memo=${JSON.stringify(memos.map(memoText))} record=${JSON.stringify(p.memo)}`);
+    }
   }
 
   // Agent signature (payer).

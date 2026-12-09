@@ -35,7 +35,7 @@ export function links(doc: any, tx: TxView | null, checks: Check[]): Link[] {
     { key: "payer", receipt: short(doc.agent?.key ?? p.from), chain: x ? short(x.from) : null, ...pick("payer") },
     { key: "amount", receipt: usdc(p.amount), chain: x ? usdc(x.amount) : null, ...pick("amount") },
     { key: "destination", receipt: short(p.to), chain: x?.to ? short(x.to) : null, ...pick("destination") },
-    { key: "reference", receipt: p.x402?.nonce ?? "", chain: tx?.memos.length ? tx.memos.join(", ") : null, ...pick("reference") },
+    { key: "reference", receipt: p.x402?.nonce ?? p.memo ?? "", chain: tx?.memos.length ? tx.memos.join(", ") : null, ...pick("reference") },
     { key: "where", receipt: short(p.tx), chain: tx ? `slot ${tx.slot}` : null, ...pick("where") },
   ];
 }

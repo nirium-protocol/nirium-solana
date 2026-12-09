@@ -17,7 +17,7 @@ import {
 } from "../verify-svm-core.mjs";
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
-const evidence = ["2026-11-26", "2026-11-27"].flatMap((d) =>
+const evidence = ["2026-11-26", "2026-11-27", "2026-12-09"].flatMap((d) =>
   readdirSync(new URL(`../../evidence/${d}/`, import.meta.url)).filter((f) => f.endsWith(".json"))
     .map((f) => ({ name: `${d}/${f}`, doc: read(`../../evidence/${d}/${f}`) })));
 const thirdParty = ["payai-mainnet-third-party.json", "devnet-v1-third-party.json"]
@@ -39,14 +39,14 @@ const outcome = (fn) => { try { return fn() ? "valid" : "invalid"; } catch { ret
 const clone = (d) => JSON.parse(JSON.stringify(d));
 const failing = (res) => res.checks.filter((c) => !c.ok).map((c) => c.name).sort();
 
-// A fetch that answers getGenesisHash and getTransaction from the recording.
-async function withRecordedRpc(fn) {
+// A fetch that answers getGenesisHash and getTransaction from the recording (or a copy of it).
+async function withRecordedRpc(fn, rec = recorded) {
   const real = globalThis.fetch;
   globalThis.fetch = async (_url, init) => {
     const { method, params } = JSON.parse(init.body);
     let result;
-    if (method === "getGenesisHash") result = recorded.genesis;
-    else if (method === "getTransaction") result = params[0] === recorded.tx.transaction.signatures[0] ? recorded.tx : null;
+    if (method === "getGenesisHash") result = rec.genesis;
+    else if (method === "getTransaction") result = params[0] === rec.tx.transaction.signatures[0] ? rec.tx : null;
     else throw new Error(`unexpected RPC method ${method}`);
     return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result }), { headers: { "content-type": "application/json" } });
   };
@@ -174,6 +174,46 @@ test("full check offline: each altered field fails for its own reason", async ()
     assert.equal(res.ok, false, name);
     assert.deepEqual(failing(res), [...expected].sort(), name);
   }
+});
+
+test("direct transfer (no x402): the receipt states the Memo, or null when the tx has none", async () => {
+  const MEMO_ID = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
+  const nonce = selftest.record.payment.x402.nonce;
+  // The same real transfer, described as a direct payment. The payer's signature covered the
+  // x402 version, so these run with requireSig: false; the signature check itself is unchanged.
+  const direct = (memo) => {
+    const d = clone(selftest);
+    delete d.record.payment.x402;
+    d.record.payment.memo = memo;
+    d.content_sha256 = contentSha256(d.record);
+    return d;
+  };
+  const run = (doc, rec) => withRecordedRpc(() => verifyBinding(doc, { requireSig: false }), rec);
+
+  let res = await run(direct(nonce));
+  assert.deepEqual(failing(res), []);
+  assert.ok(res.checks.some((c) => c.name === "Memo text == payment.memo" && c.ok));
+  assert.ok(!res.checks.some((c) => /x402/.test(c.name)), "no x402 check on a direct receipt");
+
+  assert.deepEqual(failing(await run(direct("order-99"))), ["Memo text == payment.memo"]);
+  assert.deepEqual(failing(await run(direct(null))), ["no top-level Memo ix (payment.memo is null)"]);
+
+  // The same transaction without its Memo instruction: null passes, a stated Memo fails.
+  const noMemo = clone(recorded);
+  noMemo.tx.transaction.message.instructions = noMemo.tx.transaction.message.instructions.filter((i) => i.programId !== MEMO_ID);
+  assert.deepEqual(failing(await run(direct(null), noMemo)), []);
+  assert.deepEqual(failing(await run(direct(nonce), noMemo)), ["Memo text == payment.memo", "exactly one top-level Memo ix"].sort());
+  // An x402 receipt still needs its Memo.
+  assert.deepEqual(failing(await withRecordedRpc(() => verifyBinding(clone(selftest)), noMemo)),
+    ["Memo text == x402.nonce", "exactly one top-level Memo ix"].sort());
+
+  // Malformed: both, neither, or a memo that is not text or null.
+  const both = clone(selftest); both.record.payment.memo = nonce;
+  const neither = clone(selftest); delete neither.record.payment.x402;
+  const notText = direct(nonce); notText.record.payment.memo = 42;
+  const undef = direct(nonce); undef.record.payment.memo = undefined;
+  await assert.rejects(run(both), /both x402 and memo/);
+  for (const d of [neither, notText, undef]) await assert.rejects(run(d), /record\.payment\.memo/);
 });
 
 test("browser-safe: the core and receipt modules use nothing Node-only, and load with browser exports", () => {

@@ -35,6 +35,10 @@ compute the same hash.
 }
 ```
 
+- A direct transfer (not an x402 payment: a wallet send, a backend paying a supplier, Solana Pay)
+  has no `x402` block. On Solana it carries `"memo"` instead: the exact text of the transaction's
+  top-level Memo, or `null` when the transaction has no Memo. A receipt has `x402` or `memo`, never
+  both. Direct receipts are Solana only for now.
 - On EVM, `locator` is `{ "index": <logIndex>, "kind": "evm-log" }`. `logIndex` is the log's index
   within the block, as returned by `eth_getLogs` and transaction receipts.
 - `canonical(record)`: keys sorted recursively, no whitespace, strings as `JSON.stringify` writes
@@ -51,7 +55,9 @@ Solana (`getTransaction`, `finalized`, `maxSupportedTransactionVersion: 1`, `jso
 2. The top-level instruction at `locator.index` is a Token or Token-2022 `transferChecked`.
 3. Its mint, amount and decimals equal the receipt; its authority equals `from`; its destination
    is the associated token account of `to` for that mint and token program.
-4. There is one Memo instruction whose text equals `x402.nonce`.
+4. x402 receipt: there is one Memo instruction whose text equals `x402.nonce`. Direct receipt with
+   a `memo` string: there is one Memo instruction with exactly that text. Direct receipt with
+   `memo: null`: there is no top-level Memo instruction.
 5. The record hash matches `content_sha256`, and `agent.signature` is a valid ed25519 signature by
    `agent.key` over `agent.statement`.
 
