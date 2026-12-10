@@ -114,3 +114,16 @@ as the transfer authority. Test tokens only.
 Altered copies of the first receipt failed for the expected reason (amount: hash, transfer amount
 and balance delta; memo: hash and Memo text). The published `nirium-solana@0.3.1` verifier refuses a
 direct receipt as bad input (`missing record.payment.x402.nonce`) instead of passing it.
+
+## Direct transfers (no x402) on mainnet, 2026-12-10
+
+The same example on Solana mainnet, with the team's own USDC from one team wallet to another, 0.01
+USDC each. The payer paid its own network fee (5000 lamports each). Balances read on-chain: payer
+0.48 → 0.46 USDC, payTo 0.06 → 0.08 USDC. Self-tests, not usage.
+
+| Date (UTC) | Transaction | Memo | Amount | Receipt | Verifier |
+|---|---|---|---|---|---|
+| 2026-12-10 12:40:59 | [`5uZK4W6a…XRWn`](https://explorer.solana.com/tx/5uZK4W6a6F9HWcY5T2LANqQdoob9psMj1EaWx58juofLuZfrLY7VUCNaEoowPE5PLYM9nhNQ4EkRoJPCc6AXXRWn) | `selftest-2026-12-10-sol-direct-01` | 0.01 USDC | `2026-12-10/solana-mainnet-direct-memo-binding.json` | VALID, payer-signed |
+| 2026-12-10 12:41:04 | [`5cqyTtPg…2dpQk`](https://explorer.solana.com/tx/5cqyTtPg9E4JLSKoHmik2E1NCf5NS6n1AjeqTQiCBbKs4TijrdLArhtJRKBBzqj2qP1XV34pgegSRBtDvMc2dpQk) | none (`"memo": null`) | 0.01 USDC | `2026-12-10/solana-mainnet-direct-nomemo-binding.json` | VALID, payer-signed |
+
+A copy of the first receipt with the amount changed failed (hash, transfer amount, balance delta).

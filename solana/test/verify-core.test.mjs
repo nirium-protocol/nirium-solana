@@ -17,7 +17,7 @@ import {
 } from "../verify-svm-core.mjs";
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
-const evidence = ["2026-11-26", "2026-11-27", "2026-12-09"].flatMap((d) =>
+const evidence = ["2026-11-26", "2026-11-27", "2026-12-09", "2026-12-10"].flatMap((d) =>
   readdirSync(new URL(`../../evidence/${d}/`, import.meta.url)).filter((f) => f.endsWith(".json"))
     .map((f) => ({ name: `${d}/${f}`, doc: read(`../../evidence/${d}/${f}`) })));
 const thirdParty = ["payai-mainnet-third-party.json", "devnet-v1-third-party.json"]
