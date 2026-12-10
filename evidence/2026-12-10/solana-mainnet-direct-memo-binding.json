@@ -1,0 +1,35 @@
+{
+  "version": "nirium-payment-binding-v1",
+  "content_sha256": "f88627b8dc90e30bc9f0f0a4831e7c1e13005a33c515877d137b731ef2f896fb",
+  "record": {
+    "labels": [
+      "selftest"
+    ],
+    "payment": {
+      "amount": "10000",
+      "asset": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "decimals": 6,
+      "from": "Gm3XXXKxDW4DnKjaJ5SYj6Le9kypWMEEujkbqTAGcoBG",
+      "locator": {
+        "index": 0,
+        "kind": "svm-top-level-ix",
+        "txVersion": 0
+      },
+      "memo": "selftest-2026-12-10-sol-direct-01",
+      "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+      "to": "4oMhWtXLDm72qTnuGReZ7LkQ6QYxJqLWmqfsZwTqLKYX",
+      "tx": "5uZK4W6a6F9HWcY5T2LANqQdoob9psMj1EaWx58juofLuZfrLY7VUCNaEoowPE5PLYM9nhNQ4EkRoJPCc6AXXRWn"
+    },
+    "purpose": {
+      "note": "Nirium direct-transfer selftest: no x402, payer-signed receipt bound to the transfer",
+      "ref": "selftest-2026-12-10-sol-direct-01"
+    }
+  },
+  "agent": {
+    "alg": "ed25519-solana",
+    "key": "Gm3XXXKxDW4DnKjaJ5SYj6Le9kypWMEEujkbqTAGcoBG",
+    "signature": "OqHm8MOwJYOjFjuCHBDU2HRVKt2JXstuN5i8b3HVUP6haMtUxFF9wX9N1r9Zw45wfcs0p0/UrG/KAgxp/5/yCw==",
+    "statement": "nirium-audit-v1:f88627b8dc90e30bc9f0f0a4831e7c1e13005a33c515877d137b731ef2f896fb"
+  },
+  "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
+}
