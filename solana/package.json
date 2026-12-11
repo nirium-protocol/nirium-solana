@@ -54,7 +54,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@noble/curves": "2.4.0",
+    "@noble/curves": "2.5.0",
     "@noble/hashes": "2.4.0",
     "@solana/kit": "8.6.0",
     "@x402/core": "2.32.0",
