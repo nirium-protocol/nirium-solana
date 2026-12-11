@@ -57,10 +57,10 @@
     "@noble/curves": "2.4.0",
     "@noble/hashes": "2.4.0",
     "@solana/kit": "8.6.0",
-    "@x402/core": "2.32.0",
-    "@x402/express": "2.32.0",
-    "@x402/fetch": "2.32.0",
-    "@x402/svm": "2.32.0"
+    "@x402/core": "2.33.0",
+    "@x402/express": "2.33.0",
+    "@x402/fetch": "2.33.0",
+    "@x402/svm": "2.33.0"
   },
   "peerDependencies": {
     "express": "^4.22.3 || ^5.3.0"
