@@ -103,6 +103,10 @@ Limits:
 
 - It protects the receipt, not the payment. The payment is still authorized with ed25519.
 - Devnet only. The registry is not on mainnet, and a `pq` block on a mainnet receipt fails.
+- The Know Your Quantum repository is archived (read-only, checked on 16 Dec 2026), so do not expect
+  it on mainnet. The program still runs on devnet. The registry announced for Solana mainnet is
+  [`pq-key-registry`](https://github.com/solana-program/pq-key-registry), which has no program ID yet
+  and stores a Merkle root instead of the key. Supporting it will need a Merkle proof in the receipt.
 - A wallet has one ML-DSA-44 record, for good, and Know Your Quantum is meant for a future migration of
   the wallet itself. Its `kyq` tool derives that key from the wallet. Registering any other key takes
   the only slot, so use a wallet made for payments, and keep the seed.
