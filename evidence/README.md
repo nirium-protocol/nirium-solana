@@ -127,3 +127,34 @@ USDC each. The payer paid its own network fee (5000 lamports each). Balances rea
 | 2026-12-10 12:41:04 | [`5cqyTtPg…2dpQk`](https://explorer.solana.com/tx/5cqyTtPg9E4JLSKoHmik2E1NCf5NS6n1AjeqTQiCBbKs4TijrdLArhtJRKBBzqj2qP1XV34pgegSRBtDvMc2dpQk) | none (`"memo": null`) | 0.01 USDC | `2026-12-10/solana-mainnet-direct-nomemo-binding.json` | VALID, payer-signed |
 
 A copy of the first receipt with the amount changed failed (hash, transfer amount, balance delta).
+
+## Receipt with a post-quantum signature on devnet, 2026-12-16
+
+`solana/sdk/examples/pq-selftest.mjs`, run from this repo. The payer registered an ML-DSA-44 key in
+Know Your Quantum (the Solana Foundation's registry program, devnet), paid 0.01 test USDC with x402
+through PayAI, and signed the receipt twice: ed25519 and ML-DSA-44. Another team wallet paid the
+record's rent and fees. Self-test with test tokens, not usage.
+
+| What | On devnet |
+|---|---|
+| Registry record | [`GACEMbmQ…mNAi`](https://explorer.solana.com/address/GACEMbmQSUQFgNPghsCu9NmSyFcC15UDBfRtvnjmmNAi?cluster=devnet), finalized in slot 533639003 |
+| Registration, last of 7 transactions | [`5o2VFk6C…MPfE`](https://explorer.solana.com/tx/5o2VFk6CbgmmMem64yN5cq8xZmk9yYGE5o5G4mXVz97Xe6THUoVoibZm9m5BGLysvnCpb189bPHhCJ3SLSC9MPfE?cluster=devnet) |
+| Payment | [`5WmdcNVT…3vjS`](https://explorer.solana.com/tx/5WmdcNVT6tuaDycLBTdh5gq546bGBsahPqcWQBywpRyDLfWHfLnbxVoKooBhmBhANsHS3rgP7xoBTz4epbZT3vjS?cluster=devnet), slot 533639012, 0.01 USDC |
+
+| File in `2026-12-16/` | Result | Why |
+|---|---|---|
+| `solana-devnet-pq-binding.json` | VALID with `--require-pq` (29 checks) | |
+| `solana-devnet-pq-tampered-signature.json` | INVALID | one byte of the ML-DSA signature changed |
+| `solana-devnet-pq-other-key.json` | INVALID | a correct ML-DSA signature, by a key the payer never registered |
+| `solana-devnet-pq-registered-after.json` | INVALID | the registered key on the team's 9 Dec payment, made before the registration |
+
+The same receipt without `pq` passes by default and fails with `--require-pq`.
+
+Checked with code that is not ours: the record passes `verifyRecord` of the Solana Foundation's
+TypeScript client (commit `b5b6f27`), and the receipt's ML-DSA-44 signature verifies in OpenSSL 3.5.8
+(Node 24 `node:crypto`), which also rejects the altered copy.
+
+```bash
+cd solana && npm ci
+node verify-svm-receipt.mjs ../evidence/2026-12-16/solana-devnet-pq-binding.json --require-pq
+```

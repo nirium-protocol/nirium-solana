@@ -9,7 +9,9 @@
 // (`purpose`). It does not prove delivery.
 
 import { canonicalize, contentSha256, verifyBinding, bytesToBase64, VERSION, STATEMENT_PREFIX } from "../verify-svm-core.mjs";
+import { PQ_REGISTRY } from "../verify-svm-pq.mjs";
 import { getNetwork, rpcCall } from "./networks.mjs";
+import { attestPq } from "./pq.mjs";
 
 const TOKEN = ["TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"];
 const MEMO = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
@@ -25,6 +27,8 @@ const MEMO = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
  * @param {string[]} [o.labels] e.g. ["selftest"]; default []
  * @param {object} [o.signer]  the payer as a @solana/kit MessagePartialSigner ({ address, signMessages }),
  *                             e.g. a KeyPairSigner; omit for an unsigned receipt
+ * @param {object} [o.pqSigner] pqKeygen() keys already registered by the payer (registerPqKey): adds the
+ *                             ML-DSA-44 `pq` signature next to the payer's. Needs `signer`. Devnet only.
  * @param {string} [o.to]      payTo wallet, if the destination owner cannot be read from token balances
  * @param {number} [o.index]   top-level instruction index, when the tx has more than one TransferChecked
  * @param {string} [o.rpcUrl]
@@ -36,6 +40,8 @@ export async function bindReceipt(o) {
   const mode = o.mode ?? "x402";
   if (mode !== "x402" && mode !== "direct") throw new Error(`bindReceipt: mode must be "x402" or "direct", got ${JSON.stringify(o.mode)}`);
   if (mode === "direct" && o.resource !== undefined) throw new Error("bindReceipt: resource applies to x402 receipts only");
+  if (o.pqSigner && !o.signer) throw new Error("bindReceipt: pqSigner adds a second signature; signer is required too");
+  if (o.pqSigner && !PQ_REGISTRY[o.network]) throw new Error(`bindReceipt: pqSigner: no Know Your Quantum registry on ${o.network} yet`);
   const rpc = o.rpcUrl ?? net.rpc;
 
   let tx = null;
@@ -103,10 +109,14 @@ export async function bindReceipt(o) {
     if (!(sig instanceof Uint8Array) || sig.length !== 64) throw new Error("signer returned no 64-byte signature");
     agent = { alg: "ed25519-solana", key: info.authority, signature: bytesToBase64(sig), statement };
   }
-  return { version: VERSION, content_sha256, record, ...(agent ? { agent } : {}), network: o.network };
+  const pq = o.pqSigner ? attestPq(content_sha256, o.pqSigner) : undefined;
+  return { version: VERSION, content_sha256, record, ...(agent ? { agent } : {}), ...(pq ? { pq } : {}), network: o.network };
 }
 
-/** Verifies a receipt against the chain (the same code as the CLI). Returns { ok, checks }. */
-export function verifyReceipt(doc, { requireSignature = true, rpcUrl } = {}) {
-  return verifyBinding(doc, { requireSig: requireSignature, rpc: rpcUrl });
+/**
+ * Verifies a receipt against the chain (the same code as the CLI). Returns { ok, checks }.
+ * A `pq` signature is always checked when present; requirePq also fails a receipt without one.
+ */
+export function verifyReceipt(doc, { requireSignature = true, requirePq = false, rpcUrl } = {}) {
+  return verifyBinding(doc, { requireSig: requireSignature, requirePq, rpc: rpcUrl });
 }

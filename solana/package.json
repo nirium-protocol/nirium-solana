@@ -30,6 +30,7 @@
     "./receipt": "./sdk/receipt.mjs",
     "./decision": "./sdk/decision.mjs",
     "./verify": "./verify-svm-core.mjs",
+    "./pq": "./sdk/pq.mjs",
     "./package.json": "./package.json"
   },
   "bin": {
@@ -41,6 +42,7 @@
     "policy/x402-fetch.mjs",
     "policy/rules-policy.mjs",
     "verify-svm-core.mjs",
+    "verify-svm-pq.mjs",
     "verify-svm-receipt.mjs"
   ],
   "scripts": {
@@ -56,6 +58,7 @@
   "dependencies": {
     "@noble/curves": "2.4.0",
     "@noble/hashes": "2.4.0",
+    "@noble/post-quantum": "0.7.1",
     "@solana/kit": "8.6.0",
     "@x402/core": "2.32.0",
     "@x402/express": "2.32.0",

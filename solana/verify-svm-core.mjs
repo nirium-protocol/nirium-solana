@@ -31,6 +31,10 @@
 //       "memo": "order-42"            (direct, the tx has exactly one Memo with that text)
 //       "memo": null                  (direct, the tx has no top-level Memo)
 //
+// A receipt may carry a second, post-quantum signature in `pq` (verify-svm-pq.mjs, devnet only for
+// now). When present it is always checked, against the key the payer registered; requirePq also
+// fails a receipt without one.
+//
 // canonical() = keys sorted recursively, no whitespace, values as JSON.stringify
 // writes them; applied ONLY to `record`.
 // --no-sig skips the `agent` block (for third-party txs we did not sign); the
@@ -42,12 +46,13 @@
 // Not checked here: that no other binding claims the same (network, tx, index);
 // that is the aggregator's job (node or registry).
 //
-// No keys, no writes: only getGenesisHash and getTransaction.
+// No keys, no writes: only getGenesisHash and getTransaction, plus getAccountInfo for a `pq` receipt.
 
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { address, getAddressEncoder, getProgramDerivedAddress } from "@solana/kit";
+import { PQ_REGISTRY, checkPqRegistration, verifyPqSignature } from "./verify-svm-pq.mjs";
 
 export const VERSION = "nirium-payment-binding-v1";
 export const STATEMENT_PREFIX = "nirium-audit-v1:";
@@ -145,7 +150,7 @@ const getTx = (url, sig, commitment) => rpcCall(url, "getTransaction", [sig, {
   commitment, maxSupportedTransactionVersion: 1, encoding: "jsonParsed",
 }]);
 
-export async function verifyBinding(doc, { requireSig = true, rpc, txOverride } = {}) {
+export async function verifyBinding(doc, { requireSig = true, requirePq = false, rpc, txOverride } = {}) {
   const checks = [];
   const add = (name, ok, detail = "") => checks.push({ name, ok: !!ok, detail });
 
@@ -270,6 +275,27 @@ export async function verifyBinding(doc, { requireSig = true, rpc, txOverride } 
     try { valid = ed25519Valid(a.key, a.statement, a.signature); } catch {}
     add("ed25519 signature by agent.key over agent.statement", valid);
   }
+
+  // Post-quantum signature: always evaluated; a receipt without one fails only with requirePq.
+  const sig = verifyPqSignature(doc.pq, doc.content_sha256);
+  if (doc.pq === undefined) {
+    if (requirePq) add("pq: receipt carries a post-quantum signature", false, "no `pq` block and it was required");
+  } else {
+    add("pq: ML-DSA-44 signature over nirium-audit-v1:<content_sha256>", sig.ok, sig.error ?? "");
+    const name = "pq: key registered by payment.from before the payment";
+    if (!PQ_REGISTRY[p.network]) add(name, false, `no Know Your Quantum registry on ${p.network} yet`);
+    else if (!tx) add(name, false, "NOT checked: the payment was not found");
+    else if (sig.ok) {
+      try {
+        const r = await checkPqRegistration((m, params) => rpcCall(rpcUrl, m, params), p.network, p.from, doc.pq.key, tx.slot);
+        add(name, r.status === "registered-before",
+          `${r.status} record=${r.record}${r.slot !== undefined ? ` slot=${r.slot} payment slot=${tx.slot}` : ""}${r.error ? ` (${r.error})` : ""}`);
+      } catch (e) { add(name, false, e.message); }
+    }
+  }
+  // Nirium's Stellar receipts may carry a third signature, `slh`. This verifier does not check it,
+  // so it must not pass next to a VALID result.
+  if (doc.slh !== undefined) add("no slh field (not part of this format on Solana)", false, "slh present");
 
   return { ok: checks.every((c) => c.ok), checks };
 }
