@@ -1,0 +1,45 @@
+{
+  "id": "d02-wait-approval",
+  "kind": "decision",
+  "expect": "valid",
+  "description": "WAIT with code NEEDS_APPROVAL.",
+  "doc": {
+    "version": "nirium-decision-v1",
+    "content_sha256": "54e98bc3a6e06454ae20d1557a3705099f8ccde0c7cd3f63962ed414f08ed184",
+    "record": {
+      "decision": {
+        "code": "NEEDS_APPROVAL",
+        "outcome": "WAIT",
+        "policyVersion": "rules-v1",
+        "reason": "amount 10000 needs approval (above 5000)"
+      },
+      "intent": {
+        "amount": "10000",
+        "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+        "attempt": "2e584953f69233e66310d0bfe1fb3d9adb770373f6eb62b5a1d949fc04c29d3f",
+        "contextHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "decimals": 6,
+        "from": "5zWbGNdP89euR4RhJp8G816udyy139vxde8eCA8NZacn",
+        "method": "GET",
+        "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        "nonce": "f3a9c2e1b4d5a6978877665544332211",
+        "payloadHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "resource": "https://seller.example/v1/report",
+        "to": "4ppQP3BDFF9p5U1PzLMNp4kN7EJuQYCHbnGGqzKVvnTX"
+      },
+      "labels": [
+        "vector"
+      ],
+      "purpose": {
+        "ref": "order-42"
+      }
+    },
+    "agent": {
+      "alg": "ed25519-solana",
+      "key": "5zWbGNdP89euR4RhJp8G816udyy139vxde8eCA8NZacn",
+      "signature": "DisjUTJdf9pl1sObI+z0G258tA0QKxwlOXe/mYjNMqZe/kKYLLGrW2xBvrl/tHKiVNTNO2/VRjSoRCs/Pe3pBA==",
+      "statement": "nirium-audit-v1:54e98bc3a6e06454ae20d1557a3705099f8ccde0c7cd3f63962ed414f08ed184"
+    },
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+  }
+}

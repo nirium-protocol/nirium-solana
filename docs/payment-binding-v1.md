@@ -113,6 +113,19 @@ Limits:
 - The registry program is still upgradeable, so its upgrade authority is trusted until that changes.
   Neither it nor this code has had an external audit that we know of.
 
+## Optional fields (receipt extensions)
+
+Inside `record`, covered by `content_sha256`, checked when present
+([receipt-extensions-v1.md](receipt-extensions-v1.md)); the version string does not change:
+
+- `payment.attempt`: the id of this payment attempt, equal to `intent.attempt` in its decision
+  receipt. x402 receipts with `x402.resource` only. `bindReceipt` adds it.
+- `seller`: `{ format, sha256 }` of the seller's own signed receipt (x402 Offer and Receipt
+  extension), when the seller sent one. Pass it to `bindReceipt({ sellerReceipt })`.
+- `response`: `{ sha256 }` of the body the payer received. Pass it as `bindReceipt({ responseBody })`.
+
+`canonical(record)` is RFC 8785 (JCS); values it cannot represent are refused.
+
 ## What it does not prove
 
 The chain proves the transfer. The receipt adds who declared it and what it was for (`purpose`).

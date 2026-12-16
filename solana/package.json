@@ -27,6 +27,7 @@
     "./policy": "./policy/svm-policy.mjs",
     "./policy/x402-fetch": "./policy/x402-fetch.mjs",
     "./policy/rules": "./policy/rules-policy.mjs",
+    "./policy/payto-proof": "./policy/payto-proof.mjs",
     "./receipt": "./sdk/receipt.mjs",
     "./decision": "./sdk/decision.mjs",
     "./verify": "./verify-svm-core.mjs",
@@ -41,6 +42,7 @@
     "policy/svm-policy.mjs",
     "policy/x402-fetch.mjs",
     "policy/rules-policy.mjs",
+    "policy/payto-proof.mjs",
     "verify-svm-core.mjs",
     "verify-svm-pq.mjs",
     "verify-svm-receipt.mjs"

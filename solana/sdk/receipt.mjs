@@ -8,7 +8,10 @@
 // The receipt adds what the chain does not keep: who declared the payment and what it was for
 // (`purpose`). It does not prove delivery.
 
-import { canonicalize, contentSha256, verifyBinding, bytesToBase64, VERSION, STATEMENT_PREFIX } from "../verify-svm-core.mjs";
+import {
+  canonicalize, contentSha256, verifyBinding, verifyBindingDocument, bytesToBase64, sha256Hex, VERSION, STATEMENT_PREFIX,
+  paymentAttemptOf, sellerReceiptPayload, sellerReceiptConflicts,
+} from "../verify-svm-core.mjs";
 import { PQ_REGISTRY } from "../verify-svm-pq.mjs";
 import { getNetwork, rpcCall } from "./networks.mjs";
 import { attestPq } from "./pq.mjs";
@@ -33,6 +36,13 @@ const MEMO = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
  * @param {number} [o.index]   top-level instruction index, when the tx has more than one TransferChecked
  * @param {string} [o.rpcUrl]
  * @param {number} [o.waitMs]  how long to wait for finality, default 90000
+ * @param {object} [o.sellerReceipt] the seller's signed receipt (x402 Offer and Receipt extension; sellerReceiptOf()
+ *                             reads it from the response). Bound as `record.seller` = its format and digest. x402 only.
+ * @param {Uint8Array|ArrayBuffer|string} [o.responseBody] the body the paid request returned (after content
+ *                             decoding). Bound as `record.response.sha256`.
+ *
+ * An x402 receipt with `resource` also gets `payment.attempt`, the id its decision receipt carries.
+ * Extensions: docs/receipt-extensions-v1.md.
  */
 export async function bindReceipt(o) {
   const net = getNetwork(o.network);
@@ -42,6 +52,18 @@ export async function bindReceipt(o) {
   if (mode === "direct" && o.resource !== undefined) throw new Error("bindReceipt: resource applies to x402 receipts only");
   if (o.pqSigner && !o.signer) throw new Error("bindReceipt: pqSigner adds a second signature; signer is required too");
   if (o.pqSigner && !PQ_REGISTRY[o.network]) throw new Error(`bindReceipt: pqSigner: no Know Your Quantum registry on ${o.network} yet`);
+  if (o.sellerReceipt !== undefined && mode !== "x402") throw new Error("bindReceipt: sellerReceipt applies to x402 receipts only");
+  if (o.sellerReceipt !== undefined) {
+    const payload = sellerReceiptPayload(o.sellerReceipt);
+    if (payload instanceof Error) throw new Error(`bindReceipt: sellerReceipt: ${payload.message}`);
+  }
+  let response;
+  if (o.responseBody !== undefined) {
+    const b = typeof o.responseBody === "string" ? new TextEncoder().encode(o.responseBody)
+      : o.responseBody instanceof ArrayBuffer ? new Uint8Array(o.responseBody) : o.responseBody;
+    if (!(b instanceof Uint8Array)) throw new Error("bindReceipt: responseBody must be a Uint8Array, an ArrayBuffer or a string");
+    response = { sha256: sha256Hex(b) };
+  }
   const rpc = o.rpcUrl ?? net.rpc;
 
   let tx = null;
@@ -87,14 +109,25 @@ export async function bindReceipt(o) {
   }
   const purpose = { ref: o.ref };
   if (o.note) purpose.note = o.note;
+  const payment = {
+    amount: info.tokenAmount.amount, asset: info.mint, decimals: info.tokenAmount.decimals, from: info.authority,
+    locator: { index, kind: "svm-top-level-ix", txVersion: tx.version === undefined ? "legacy" : tx.version },
+    network: o.network, to, tx: o.tx, ...how,
+  };
+  const attempt = paymentAttemptOf(payment);
+  if (attempt !== undefined) payment.attempt = attempt;
+  let seller;
+  if (o.sellerReceipt !== undefined) {
+    const conflicts = sellerReceiptConflicts(sellerReceiptPayload(o.sellerReceipt), payment);
+    if (conflicts.length) throw new Error(`bindReceipt: the seller's receipt does not match this payment: ${conflicts.join("; ")}`);
+    seller = { format: o.sellerReceipt.format, sha256: contentSha256(o.sellerReceipt) };
+  }
   const record = JSON.parse(canonicalize({
     labels: o.labels ?? [],
-    payment: {
-      amount: info.tokenAmount.amount, asset: info.mint, decimals: info.tokenAmount.decimals, from: info.authority,
-      locator: { index, kind: "svm-top-level-ix", txVersion: tx.version === undefined ? "legacy" : tx.version },
-      network: o.network, to, tx: o.tx, ...how,
-    },
+    payment,
     purpose,
+    ...(response ? { response } : {}),
+    ...(seller ? { seller } : {}),
   }));
   if (JSON.stringify(record) !== canonicalize(record)) throw new Error("record is not in canonical order (bug)");
   const content_sha256 = contentSha256(record);
@@ -117,6 +150,14 @@ export async function bindReceipt(o) {
  * Verifies a receipt against the chain (the same code as the CLI). Returns { ok, checks }.
  * A `pq` signature is always checked when present; requirePq also fails a receipt without one.
  */
-export function verifyReceipt(doc, { requireSignature = true, requirePq = false, rpcUrl } = {}) {
-  return verifyBinding(doc, { requireSig: requireSignature, requirePq, rpc: rpcUrl });
+export function verifyReceipt(doc, { requireSignature = true, requirePq = false, rpcUrl, sellerReceipt, responseBody } = {}) {
+  return verifyBinding(doc, { requireSig: requireSignature, requirePq, rpc: rpcUrl, sellerReceipt, responseBody });
+}
+
+/**
+ * Offline check of a receipt document (no RPC): format, hash, payer signature, extensions.
+ * Returns { ok, scope: "document", checks }; the transfer itself is NOT checked.
+ */
+export function verifyReceiptDocument(doc, { requireSignature = true, sellerReceipt, responseBody } = {}) {
+  return verifyBindingDocument(doc, { requireSig: requireSignature, sellerReceipt, responseBody });
 }
