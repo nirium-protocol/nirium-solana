@@ -77,11 +77,24 @@ export function parseTxtRecord(text) {
 export function normalizeTxtData(data) {
   const s = String(data).trim();
   if (!s.startsWith('"')) return s;
+  // One pass, no backtracking: each quoted string is read once; an unterminated one is ignored.
   let out = "";
-  const re = /"((?:[^"\\]|\\.)*)"/g;
-  let m;
-  while ((m = re.exec(s))) {
-    out += m[1].replace(/\\(\d{3}|.)/g, (_, e) => (/^\d{3}$/.test(e) ? String.fromCharCode(Number(e)) : e));
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] !== '"') continue;
+    let j = i + 1;
+    let part = "";
+    for (; j < s.length && s[j] !== '"'; j++) {
+      if (s[j] === "\\" && j + 1 < s.length) {
+        const d = s.slice(j + 1, j + 4);
+        if (/^\d{3}$/.test(d)) { part += String.fromCharCode(Number(d)); j += 3; }
+        else { part += s[j + 1]; j += 1; }
+      } else {
+        part += s[j];
+      }
+    }
+    if (j >= s.length) break;
+    out += part;
+    i = j;
   }
   return out;
 }
