@@ -1,0 +1,63 @@
+{
+  "id": "p08-seller-other-payer",
+  "kind": "payment-binding",
+  "expect": "invalid",
+  "description": "The digest matches, but the seller's receipt names another payer.",
+  "inputs": {
+    "sellerReceipt": {
+      "format": "eip712",
+      "payload": {
+        "version": 1,
+        "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        "resourceUrl": "https://seller.example/v1/report",
+        "payer": "9bBwgJ6AZQkapG6RHP9ZJEQQz2ws4NMaMAzcERV8yUQo",
+        "issuedAt": 1765843200,
+        "transaction": "5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW"
+      },
+      "signature": "0x1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"
+    }
+  },
+  "doc": {
+    "version": "nirium-payment-binding-v1",
+    "content_sha256": "5ef4e7ad91d069ee963e6bac4af5bbb9103815159e250cd6d22c29d9a95d6627",
+    "record": {
+      "labels": [
+        "vector"
+      ],
+      "payment": {
+        "amount": "10000",
+        "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+        "attempt": "2e584953f69233e66310d0bfe1fb3d9adb770373f6eb62b5a1d949fc04c29d3f",
+        "decimals": 6,
+        "from": "5zWbGNdP89euR4RhJp8G816udyy139vxde8eCA8NZacn",
+        "locator": {
+          "index": 2,
+          "kind": "svm-top-level-ix",
+          "txVersion": 0
+        },
+        "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        "to": "4ppQP3BDFF9p5U1PzLMNp4kN7EJuQYCHbnGGqzKVvnTX",
+        "tx": "5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW",
+        "x402": {
+          "nonce": "f3a9c2e1b4d5a6978877665544332211",
+          "resource": "https://seller.example/v1/report",
+          "scheme": "exact"
+        }
+      },
+      "purpose": {
+        "ref": "order-42"
+      },
+      "seller": {
+        "format": "eip712",
+        "sha256": "cc51a15b55926e7deb4b2900ccbf6f48361989d251dcf10f3e2ce427082516bc"
+      }
+    },
+    "agent": {
+      "alg": "ed25519-solana",
+      "key": "5zWbGNdP89euR4RhJp8G816udyy139vxde8eCA8NZacn",
+      "signature": "hEAu6SNbvUUJE1HoFPFl97PHdNjn90sAmQgJac1+jZPp4cMeab1QaDm+vbUtdVMJ5wU2yNrG3enFP+K6DDY2Bg==",
+      "statement": "nirium-audit-v1:5ef4e7ad91d069ee963e6bac4af5bbb9103815159e250cd6d22c29d9a95d6627"
+    },
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+  }
+}

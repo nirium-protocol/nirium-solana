@@ -160,9 +160,13 @@ test("bindReceipt rebuilds the team's real devnet receipt from the chain, and re
   const evidence = JSON.parse(readFileSync(new URL("../../../evidence/2026-11-26/solana-devnet-binding.json", import.meta.url), "utf8"));
   const p = evidence.record.payment;
   const doc = await bindReceipt({ tx: p.tx, network: p.network, ref: evidence.record.purpose.ref, note: evidence.record.purpose.note, resource: p.x402.resource, labels: evidence.record.labels });
-  assert.deepEqual(doc.record, evidence.record);
-  assert.equal(doc.content_sha256, evidence.content_sha256);
+  // The receipt of 26-nov predates payment.attempt (docs/receipt-extensions-v1.md): the rebuilt one is
+  // the same record plus the attempt id, and the old one still verifies as it is.
+  const { attempt, ...rest } = doc.record.payment;
+  assert.match(attempt, /^[0-9a-f]{64}$/);
+  assert.deepEqual({ ...doc.record, payment: rest }, evidence.record);
   assert.equal((await verifyReceipt(doc, { requireSignature: false })).ok, true);
+  assert.equal((await verifyReceipt(evidence, { requireSignature: false })).ok, true);
   await assert.rejects(bindReceipt({ tx: p.tx, network: p.network, ref: "x", signer: payer }), /not the transfer authority/);
 });
 

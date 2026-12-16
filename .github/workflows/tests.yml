@@ -24,13 +24,13 @@ jobs:
           (cd solana/market && npm ci --no-audit --no-fund)
       - name: Syntax
         run: for f in $(git ls-files "solana/*.mjs"); do node --check "$f"; done
-      - name: Receipt verifier core (12 tests, no network)
+      - name: Receipt verifier core and conformance vectors (44 tests, no network)
         working-directory: solana
         run: npm run test:verify
       - name: Pre-sign policy (38 tests, no network)
         working-directory: solana
         run: npm run test:policy
-      - name: Library (pay, charge, receipts, decisions, post-quantum; 22 tests, one reads the public devnet RPC)
+      - name: Library (pay, charge, receipts, decisions, post-quantum, receipt extensions; 28 tests, one reads the public devnet RPC)
         working-directory: solana
         run: npm run test:sdk
       - name: x402 market (8 tests, no network)
@@ -46,7 +46,7 @@ jobs:
           mkdir "$RUNNER_TEMP/consumer" && cd "$RUNNER_TEMP/consumer"
           npm init -y >/dev/null
           npm install --no-audit --no-fund "$RUNNER_TEMP"/nirium-solana-*.tgz
-          node --input-type=module -e "for (const p of ['nirium-solana','nirium-solana/policy','nirium-solana/policy/x402-fetch','nirium-solana/policy/rules','nirium-solana/receipt','nirium-solana/verify','nirium-solana/pq','nirium-solana/decision']) await import(p); console.log('imports ok')"
+          node --input-type=module -e "for (const p of ['nirium-solana','nirium-solana/policy','nirium-solana/policy/x402-fetch','nirium-solana/policy/rules','nirium-solana/policy/payto-proof','nirium-solana/receipt','nirium-solana/verify','nirium-solana/pq','nirium-solana/decision']) await import(p); console.log('imports ok')"
           npx --no-install nirium-verify-svm "$GITHUB_WORKSPACE/solana/../evidence/2026-11-26/solana-devnet-binding.json" | tail -1 | grep -q "RESULT: VALID"
           if tar -tzf "$RUNNER_TEMP"/nirium-solana-*.tgz | grep -E -i "test|example|evidence|fixture|market|demo"; then echo "unexpected files in the package"; exit 1; fi
 

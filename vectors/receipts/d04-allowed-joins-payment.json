@@ -1,0 +1,43 @@
+{
+  "id": "d04-allowed-joins-payment",
+  "kind": "decision",
+  "expect": "valid",
+  "description": "An ALLOWED decision whose intent.attempt equals payment.attempt of p02: the two receipts join.",
+  "doc": {
+    "version": "nirium-decision-v1",
+    "content_sha256": "3262ab38f0a486d3e3313d9c425d8b94281112b2ece9777c5305d7544f0356ee",
+    "record": {
+      "decision": {
+        "outcome": "ALLOWED",
+        "policyVersion": "rules-v1"
+      },
+      "intent": {
+        "amount": "10000",
+        "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+        "attempt": "2e584953f69233e66310d0bfe1fb3d9adb770373f6eb62b5a1d949fc04c29d3f",
+        "contextHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "decimals": 6,
+        "from": "5zWbGNdP89euR4RhJp8G816udyy139vxde8eCA8NZacn",
+        "method": "GET",
+        "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        "nonce": "f3a9c2e1b4d5a6978877665544332211",
+        "payloadHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "resource": "https://seller.example/v1/report",
+        "to": "4ppQP3BDFF9p5U1PzLMNp4kN7EJuQYCHbnGGqzKVvnTX"
+      },
+      "labels": [
+        "vector"
+      ],
+      "purpose": {
+        "ref": "order-42"
+      }
+    },
+    "agent": {
+      "alg": "ed25519-solana",
+      "key": "5zWbGNdP89euR4RhJp8G816udyy139vxde8eCA8NZacn",
+      "signature": "8AIg385ce87BpKINe4EOzBynaxziWwohnQhvZ0j0pEEejt66Y1d+1p/dVu38iSOi5Mrq+TfULma2KcbklmVKCA==",
+      "statement": "nirium-audit-v1:3262ab38f0a486d3e3313d9c425d8b94281112b2ece9777c5305d7544f0356ee"
+    },
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+  }
+}

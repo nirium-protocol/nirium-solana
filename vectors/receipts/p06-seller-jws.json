@@ -1,0 +1,55 @@
+{
+  "id": "p06-seller-jws",
+  "kind": "payment-binding",
+  "expect": "valid",
+  "description": "seller binds the seller's JWS receipt; the payload is the decoded middle part.",
+  "inputs": {
+    "sellerReceipt": {
+      "format": "jws",
+      "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDp3ZWI6c2VsbGVyLmV4YW1wbGUja2V5LTEifQ.eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrIjoic29sYW5hOkV0V1RSQUJaYVlxNmlNZmVZS291UnUxNjZWVTJ4cWExIiwicmVzb3VyY2VVcmwiOiJodHRwczovL3NlbGxlci5leGFtcGxlL3YxL3JlcG9ydCIsInBheWVyIjoiNXpXYkdOZFA4OWV1UjRSaEpwOEc4MTZ1ZHl5MTM5dnhkZThlQ0E4TlphY24iLCJpc3N1ZWRBdCI6MTc2NTg0MzIwMCwidHJhbnNhY3Rpb24iOiI1VkVSdjhOTXZ6YkpNRWtWOHhuckxrRWFXUnRTejlDb3NLRFlqQ0pqQlJuYkpMZ3A4dWlyQmdtUXBqS2hvUjR0akYzWnBSenJGbUJWNlVqS2RpU1prUVVXIn0.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  },
+  "doc": {
+    "version": "nirium-payment-binding-v1",
+    "content_sha256": "d63d1421276386b8ed00354c431a48dbeffad32e4551ca7545341ce512bc3a1f",
+    "record": {
+      "labels": [
+        "vector"
+      ],
+      "payment": {
+        "amount": "10000",
+        "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+        "attempt": "2e584953f69233e66310d0bfe1fb3d9adb770373f6eb62b5a1d949fc04c29d3f",
+        "decimals": 6,
+        "from": "5zWbGNdP89euR4RhJp8G816udyy139vxde8eCA8NZacn",
+        "locator": {
+          "index": 2,
+          "kind": "svm-top-level-ix",
+          "txVersion": 0
+        },
+        "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        "to": "4ppQP3BDFF9p5U1PzLMNp4kN7EJuQYCHbnGGqzKVvnTX",
+        "tx": "5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW",
+        "x402": {
+          "nonce": "f3a9c2e1b4d5a6978877665544332211",
+          "resource": "https://seller.example/v1/report",
+          "scheme": "exact"
+        }
+      },
+      "purpose": {
+        "ref": "order-42"
+      },
+      "seller": {
+        "format": "jws",
+        "sha256": "71290b40d86824dbd53af636b92266ff5f401eab7e0a3b6f9b81690a3a4c2a43"
+      }
+    },
+    "agent": {
+      "alg": "ed25519-solana",
+      "key": "5zWbGNdP89euR4RhJp8G816udyy139vxde8eCA8NZacn",
+      "signature": "e7uZ1sWiR59W1FY5vgt2dJcr0TspwZ0DKDZcyy0H9N3UhPHQRRktJxeFyKXTZw1kN9+cuD/+o+BbF9jJyd9vBQ==",
+      "statement": "nirium-audit-v1:d63d1421276386b8ed00354c431a48dbeffad32e4551ca7545341ce512bc3a1f"
+    },
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+  }
+}
