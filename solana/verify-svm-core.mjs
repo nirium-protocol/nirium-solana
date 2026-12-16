@@ -276,9 +276,11 @@ export async function verifyBinding(doc, { requireSig = true, requirePq = false,
     add("ed25519 signature by agent.key over agent.statement", valid);
   }
 
-  // Post-quantum signature: never ignored when present.
-  if (doc.pq !== undefined) {
-    const sig = verifyPqSignature(doc.pq, doc.content_sha256);
+  // Post-quantum signature: always evaluated; a receipt without one fails only with requirePq.
+  const sig = verifyPqSignature(doc.pq, doc.content_sha256);
+  if (doc.pq === undefined) {
+    if (requirePq) add("pq: receipt carries a post-quantum signature", false, "no `pq` block and it was required");
+  } else {
     add("pq: ML-DSA-44 signature over nirium-audit-v1:<content_sha256>", sig.ok, sig.error ?? "");
     const name = "pq: key registered by payment.from before the payment";
     if (!PQ_REGISTRY[p.network]) add(name, false, `no Know Your Quantum registry on ${p.network} yet`);
@@ -290,8 +292,6 @@ export async function verifyBinding(doc, { requireSig = true, requirePq = false,
           `${r.status} record=${r.record}${r.slot !== undefined ? ` slot=${r.slot} payment slot=${tx.slot}` : ""}${r.error ? ` (${r.error})` : ""}`);
       } catch (e) { add(name, false, e.message); }
     }
-  } else if (requirePq) {
-    add("pq: receipt carries a post-quantum signature", false, "no `pq` block and it was required");
   }
   // Nirium's Stellar receipts may carry a third signature, `slh`. This verifier does not check it,
   // so it must not pass next to a VALID result.

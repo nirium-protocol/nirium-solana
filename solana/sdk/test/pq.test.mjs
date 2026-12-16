@@ -118,7 +118,7 @@ async function pqChecks(d, opts = {}) {
   };
   try {
     const { checks } = await verifyBinding(d, { requireSig: false, txOverride: TX, ...opts });
-    return checks.filter((c) => /^pq|slh/.test(c.name)).map((c) => c.ok);
+    return checks.filter((c) => c.name.startsWith("pq:") || c.name.includes("slh")).map((c) => c.ok);
   } finally { globalThis.fetch = real; }
 }
 
