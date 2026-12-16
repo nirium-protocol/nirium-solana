@@ -58,7 +58,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@noble/curves": "2.4.0",
+    "@noble/curves": "2.5.0",
     "@noble/hashes": "2.4.0",
     "@noble/post-quantum": "0.7.1",
     "@solana/kit": "8.6.0",
