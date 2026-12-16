@@ -22,6 +22,7 @@ same receipt format and the same pre-sign policy contract to Solana.
 |---|---|---|
 | Receipt verifier (`solana/verify-svm-receipt.mjs`) | yes | yes, one team self-test payment |
 | Receipt for a direct transfer (no x402) | yes, with and without a Memo | yes, two team self-test transfers (with and without a Memo) |
+| Post-quantum signature on a receipt (ML-DSA-44, `solana/verify-svm-pq.mjs`) | yes, one team self-test payment. In the source, not in the npm package yet | no, the registry it needs is not there yet |
 | Pre-sign policy (`solana/policy/`) | yes, DENY / WAIT / ALLOW runs | yes, one team self-test purchase (ALLOWED, SIGNED) |
 | Pay and charge library (`solana/sdk/`) | yes | yes, the same purchase, with the published npm package |
 | x402 market (`solana/market/`) | yes | live on Fly; one team self-test sale so far |
@@ -36,6 +37,7 @@ They are labeled `selftest` and are not usage. Nothing here has had an external 
 | [`docs/payment-binding-v1.md`](docs/payment-binding-v1.md) | The receipt format and what a verifier checks |
 | [`docs/decision-receipt-v1.md`](docs/decision-receipt-v1.md) | Decision receipts: a payer-signed record of what the pre-sign policy decided, including payments it refused (DENY, WAIT), which leave nothing on-chain |
 | [`solana/verify-svm-core.mjs`](solana/verify-svm-core.mjs) | Checks a receipt against an SPL `TransferChecked`: tx signature, top-level instruction index, Memo (the x402 nonce, or for a direct transfer the stated Memo or none), payer signature. The one verifier: the CLI, `verifyReceipt` and the browser run this file |
+| [`solana/verify-svm-pq.mjs`](solana/verify-svm-pq.mjs) | Checks the optional post-quantum signature of a receipt and that the payer registered that key on-chain before the payment |
 | [`solana/verify-svm-receipt.mjs`](solana/verify-svm-receipt.mjs) | The command line for it (`npx -p nirium-solana nirium-verify-svm receipt.json`) |
 | [`solana/sdk/`](solana/sdk/README.md) | The library: `x402Serve` to charge, `createX402Fetch` to pay (with an optional policy), `bindReceipt` and `verifyReceipt` |
 | [`solana/policy/`](solana/policy/README.md) | Pre-sign policy: the transaction is decoded and checked, then your policy decides; a refused payment is never signed |
@@ -85,11 +87,11 @@ const receipt = await bindReceipt({ tx: settlementOf(res).transaction, network: 
 
 | Suite | Command | Network |
 |---|---|---|
-| Verifier core, 11 tests (hash, ed25519 against `node:crypto`, the full check on recorded RPC answers, altered fields) | `cd solana && npm ci && npm run test:verify` | none |
+| Verifier core, 12 tests (hash, ed25519 against `node:crypto`, the full check on recorded RPC answers, altered fields) | `cd solana && npm ci && npm run test:verify` | none |
 | Verifier, 21 cases against real transactions | `cd solana && npm ci && node test-live.mjs` | public mainnet and devnet RPC |
 | Pre-sign policy, 38 tests | `cd solana && npm ci && npm run test:policy` | none |
-| Library, 13 tests | `cd solana && npm ci && npm run test:sdk` | one test reads the public devnet RPC |
-| Market, 4 tests | `cd solana && npm ci && cd market && npm ci && npm test` | none |
+| Library and post-quantum signature, 22 tests | `cd solana && npm ci && npm run test:sdk` | one test reads the public devnet RPC |
+| Market, 7 tests | `cd solana && npm ci && cd market && npm ci && npm test` | none |
 
 CI runs all of them on every pull request. The verifier fixtures point at third-party payments
 and are labeled as such: they test the verifier, they are not usage of this project.

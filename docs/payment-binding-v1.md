@@ -69,6 +69,46 @@ EVM (`eth_getTransactionReceipt`):
 3. The same receipt has an `AuthorizationUsed(from, x402.nonce)` log emitted by `asset`.
 4. The record hash matches `content_sha256`, and the EIP-191 signer of `agent.statement` is `from`.
 
+## Optional post-quantum signature (Solana devnet)
+
+```json
+"pq": {
+  "alg": "ml-dsa-44",
+  "key": "<base64 public key, 1312 bytes>",
+  "signature": "<base64 signature, 2420 bytes>"
+}
+```
+
+ML-DSA-44 (NIST FIPS 204), pure, empty context, over the bytes of `agent.statement`. It goes next to
+`agent`, never instead of it, and outside `record`, so `content_sha256` does not change. Nirium
+receipts on Stellar and EVM chains use ML-DSA-65; Solana uses 44 because that is the ML-DSA
+parameter set its registry stores.
+
+The key is tied to the payer by [Know Your Quantum](https://github.com/solana-foundation/know-your-quantum),
+a registry program by the Solana Foundation (devnet: `kyqg5nUcw7mZP8zR9omdRn4efvk9HsHkZFYJe51WPtn`).
+The wallet stores its post-quantum public key with a signature by that key naming the wallet, and a
+finalized record cannot change. A verifier checks:
+
+1. `pq.signature` is valid for `pq.key` over `nirium-audit-v1:<content_sha256>`.
+2. The record at PDA `["pq", payment.from, [0]]` is owned by the program, finalized, names
+   `payment.from`, and its own signature is valid for this cluster.
+3. The registered key is `pq.key`, and it was finalized in a slot before the payment's slot. Someone
+   who forges the payer's ed25519 key later cannot register a key for an older payment.
+
+`pq` is always checked when present, so a bad one makes the receipt INVALID. `--require-pq`
+(`requirePq`) also fails a receipt without it: the block is outside the hash, so whoever holds the
+receipt can remove it.
+
+Limits:
+
+- It protects the receipt, not the payment. The payment is still authorized with ed25519.
+- Devnet only. The registry is not on mainnet, and a `pq` block on a mainnet receipt fails.
+- A wallet has one ML-DSA-44 record, for good, and Know Your Quantum is meant for a future migration of
+  the wallet itself. Its `kyq` tool derives that key from the wallet. Registering any other key takes
+  the only slot, so use a wallet made for payments, and keep the seed.
+- The registry program is still upgradeable, so its upgrade authority is trusted until that changes.
+  Neither it nor this code has had an external audit that we know of.
+
 ## What it does not prove
 
 The chain proves the transfer. The receipt adds who declared it and what it was for (`purpose`).

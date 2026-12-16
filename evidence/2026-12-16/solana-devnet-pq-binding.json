@@ -1,0 +1,44 @@
+{
+  "version": "nirium-payment-binding-v1",
+  "content_sha256": "74540e8fc132b61cc3d83f236ef217707d51b6e70f93274b0a256ab43ad6ea66",
+  "record": {
+    "labels": [
+      "selftest"
+    ],
+    "payment": {
+      "amount": "10000",
+      "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+      "decimals": 6,
+      "from": "Agz2K6geFEgXPGrbitCA5g4fJVd7jdD3VkbPe7iDz7tz",
+      "locator": {
+        "index": 2,
+        "kind": "svm-top-level-ix",
+        "txVersion": 0
+      },
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "to": "4xdH6PvKDqntiHqFea5x6XQpJ4wtgrK5qS42nu7KQZt",
+      "tx": "5WmdcNVT6tuaDycLBTdh5gq546bGBsahPqcWQBywpRyDLfWHfLnbxVoKooBhmBhANsHS3rgP7xoBTz4epbZT3vjS",
+      "x402": {
+        "nonce": "50f4e8e87eaa350f911b77eb825e8d10",
+        "resource": "nirium-pq-selftest",
+        "scheme": "exact"
+      }
+    },
+    "purpose": {
+      "note": "Nirium post-quantum receipt selftest on Solana devnet",
+      "ref": "selftest-2026-12-16-sol-pq-01"
+    }
+  },
+  "agent": {
+    "alg": "ed25519-solana",
+    "key": "Agz2K6geFEgXPGrbitCA5g4fJVd7jdD3VkbPe7iDz7tz",
+    "signature": "srlmUkq1RslA9Qay/8fFbl6fK8TKVoTapqzOMZbkDROg0U0n0pNzPfiGcRCy1SpeQYg5FzhGTx4ovDyaJQwKBw==",
+    "statement": "nirium-audit-v1:74540e8fc132b61cc3d83f236ef217707d51b6e70f93274b0a256ab43ad6ea66"
+  },
+  "pq": {
+    "alg": "ml-dsa-44",
+    "key": "MmuyC1L9zmMBz6yyvZji02hsoeHi46vtZnSA9XPFKeI04Ci177dhFap2OP6F9icg5/gH4XiVieO0f0pMxP2alfkUXcVoc6gLN9HRXtxRcbprjviLc654oU0thwCI5MZdaJRXSJL38DIwujlx5sp/yu2oce8TKCLjaxZsm+idCLMlHs0RVqGvgscSrI+ijr7Kxq+s0PZjHesxfp5ILWTt03nGKlpye5ffgC4iZv+dO3zSvhOHD15xNyzYzsTuLmiUGURsiT4vA5uqYC7LXVQR7STH+Td8wXvLkF1B2NaO+tpT3kKrNYR/CYt7Mi0ziBNPJ4Ymx9YRwdnjnOXDIJS7iSdp5BQpWTmLyj12cXI/eCF21boSgUUtMSBTjVfN4t/ijSj9+UuXDnS3a15JdRheksj8iqNhRnTaWHLs3sm30fj4Mvq4iiQf+PrSbmPZH9oKs4pEPx07hPXND7Ycru5e51TARJvjb10Pd3g2ULfE3qZfL1rJf8xvxb8aNbXfHPr88Ke8i1Y1ygzA2/L/2Jmd2NJYEIvqFMz+c8BqyZj/xNxrOobgzXMJy3FguRFs30tjGTrdm8l1BzazcMFmrV3zQJ4gvoUaN9X7wbzC2spzfy+YvGTP3JeyqG2ENOipw28jGmykIpedjRz0qEPxAo1cRiEMFWCOi+0Y/3mgATvEB1DP4njM5K662nNR6M+bFsbG1RDOVVKoWoSWOgOz3/OlwwAelZ94nVGMhfs3h51jq8GMMDyqVfDrUyLi4KkEfAfsvV+J9NOgdyCePqB/3e3g8bagoxXBctR0ffqodMiXU6FqNcAWFCF51A+9TNqE6hVUBlzifIolnzMKxNKkZA1JXfw8Bb3sHK+SYVmtLKRUic6hlb1eh3g4w4sbXQ2zHe7PCMR0Mch7rpMgkQxqD1Wd+qsjLNfV4CHylI0nqIeqBtMcgekXuiBN0HtCFExeX3ws2gGFMDpxOdKyGoNKNPL1y1Ta3CswGCzEA7ZAmGHJZkx1TezyFT7zMZIH3Yt6YjLKFCzA8mVz15J1QcEE1e0zd+RViGPPwuZb52goTLa6Np+ww3/CTBaZvZjeyI5BLfeZtrq8hM1Z3QUb46kHQmxf6MJkg4fj8O6BLtJheQ1YBw90IzX1P4Dh9KVTrNXZrir3BjJ53rD6YMCHKiTQVRciBlPYwZNtcWLLelBukLkSBNS25FGeL4Gm6yBjuANMf28HT+XJfiH2e8BwtOf5AGK+88Iala0tVfe1AAuYhNQWKhWwolxfVf4vxCJ+FfWSohMmKdamAVmfk1CpRB7135x6omNTLa2tnvSHr+RQl9FQC3C0npmxkshJ/yNIU3PVssj7oMRTlL5nEbyDj2dDs6OR7qV7N/+9Ix/hQQfD/x2Eg5ejQcHsoTXY2ZUhltJVimquZqGeAP92vuiSrauK8annvCnHdT/pccvZTa6qsqNXZM+O3YUgZUnOppnO5VMfNOUO+Kzeiz3bV4+dsQ28jTIrPkXXJ3Ye/+odpJU9DEKgMv1wBZpkZv5tqwnJGS65LrraMOiZBLIEThoGGTrIxQh1B5enyTa7epAre1OVQWlv53l5Lcctx7do7xeVqodHy0jUl66n8OmqAbw0diZhtWfkZR9Kdy3EOB3AeoxdFp2NrdzKXKurJGfjlC72PdtRHhUOMrf7jP/m6jSVyy0FwM2zHdcKCVMnxd5g/NN9DmIIDhypWh++je9vE2tkXXI3M/OJb107un7XM+rE3VCejwk/1Q==",
+    "signature": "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"
+  },
+  "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+}
