@@ -33,7 +33,7 @@ jobs:
       - name: Library (pay, charge, receipts, decisions, post-quantum; 22 tests, one reads the public devnet RPC)
         working-directory: solana
         run: npm run test:sdk
-      - name: x402 market (7 tests, no network)
+      - name: x402 market (8 tests, no network)
         working-directory: solana/market
         run: npm test
       - name: Verifier against real transactions (21 cases, public RPC)

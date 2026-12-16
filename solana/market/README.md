@@ -6,6 +6,7 @@ Network conditions of a Solana cluster for $0.01 per query, paid with x402.
 |---|---|---|
 | `GET /v1/market` | $0.01 (USDC, x402 `exact`) | Recent priority fees (p50/p75/p90/max in micro-lamports per compute unit, and the share that is non-zero), non-vote throughput, average slot time, epoch progress, and `feePressure` (HIGH or NORMAL) with its published rule |
 | `GET /v1/market/info` | free | What is sold, price, network, payTo, facilitator, data source |
+| `GET /.well-known/x402` | free | Discovery manifest: the paid route with its network, payTo and amount, and the repository |
 | `GET /health` | free | |
 
 - Data comes from the cluster's public RPC at request time (`getRecentPrioritizationFees`,

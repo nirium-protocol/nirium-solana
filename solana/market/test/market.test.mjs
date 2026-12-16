@@ -98,3 +98,20 @@ test("the bare URL describes the market, and the network note tells the truth on
   assert.match(networkNote({ mainnet: true }), /^Mainnet: real USDC/);
   assert.equal(networkNote({ mainnet: false }), "Test network: test tokens only.");
 });
+
+test("/.well-known/x402 lists the paid route with the same terms as the live offer", async () => {
+  const payTo = "4xdH6PvKDqntiHqFea5x6XQpJ4wtgrK5qS42nu7KQZt";
+  const server = createServer(createMarketApp({ payTo, read: async () => ({ ok: true }) }));
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const res = await fetch(base + "/.well-known/x402");
+    assert.equal(res.status, 200);
+    const doc = await res.json();
+    assert.equal(doc.x402Version, 2);
+    assert.equal(doc.repository, "github.com/nirium-protocol/nirium-solana");
+    assert.equal(doc.resources.length, 1);
+    assert.match(doc.resources[0].url, /\/v1\/market$/);
+    assert.deepEqual(doc.resources[0].accepts, [{ scheme: "exact", network: DEVNET, payTo, amount: "10000" }]);
+  } finally { server.close(); }
+});

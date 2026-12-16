@@ -9,7 +9,7 @@
 
 import express from "express";
 import { pathToFileURL } from "node:url";
-import { x402Serve, getNetwork, PAYAI_FACILITATOR, DEVNET } from "nirium-solana";
+import { x402Serve, getNetwork, dollarsToAtomic, PAYAI_FACILITATOR, DEVNET } from "nirium-solana";
 import { readMarket, FEE_PRESSURE_RULE } from "./data.mjs";
 import { blockTierA } from "./geo.mjs";
 
@@ -35,7 +35,7 @@ export function createMarketApp({ payTo, network = DEVNET, price = "$0.01", faci
     service: "Nirium x402 market (Solana)",
     what: "Network conditions of this chain, sold per query with x402.",
     network, price, payTo,
-    routes: { paid: "/v1/market", info: "/v1/market/info", health: "/health" },
+    routes: { paid: "/v1/market", info: "/v1/market/info", discovery: "/.well-known/x402", health: "/health" },
     verifyReceipts: "https://solana.nirium.xyz",
     source: "https://github.com/nirium-protocol/nirium-solana/tree/main/solana/market",
     note: networkNote(net),
@@ -48,6 +48,17 @@ export function createMarketApp({ payTo, network = DEVNET, price = "$0.01", faci
     source: "the cluster's public RPC, read at request time",
     feePressureRule: FEE_PRESSURE_RULE.description,
     notes: ["Network data only. No token prices and no recommendation to transact.", "Nothing about the buyer is stored.", networkNote(net)],
+  }));
+  // x402 discovery manifest (draft-hawkins-x402-dns-discovery): built from the same payTo, network and
+  // price as the 402 itself, so it cannot drift from the live offer. "repository" names where the code lives.
+  app.get("/.well-known/x402", (req, res) => res.json({
+    x402Version: 2,
+    repository: "github.com/nirium-protocol/nirium-solana",
+    resources: [{
+      url: `https://${req.get("host")}/v1/market`,
+      description: "Solana network conditions",
+      accepts: [{ scheme: "exact", network, payTo, amount: dollarsToAtomic(price) }],
+    }],
   }));
   app.use(x402Serve({ payTo, network, facilitatorUrl, rpcUrl, routes: { "GET /v1/market": { price, description: "Solana network conditions" } } }));
   app.get("/v1/market", async (req, res) => {
