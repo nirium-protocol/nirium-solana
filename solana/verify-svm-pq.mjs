@@ -15,7 +15,7 @@
 // change and carries the slot it was finalized in. The verifier accepts the key only if it is the
 // payer's finalized record and it was finalized in a slot before the payment.
 //
-// Limits: the program is on devnet only, its authors call the design unsettled, and it is still
+// Limits: the program is on devnet only, its repository is archived (checked 16 Dec 2026), and it is still
 // upgradeable, so its upgrade authority is trusted. There is no registry on mainnet yet, so a `pq`
 // block on a mainnet receipt fails here instead of being ignored.
 //
