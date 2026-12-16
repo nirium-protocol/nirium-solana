@@ -22,7 +22,7 @@ same receipt format and the same pre-sign policy contract to Solana.
 |---|---|---|
 | Receipt verifier (`solana/verify-svm-receipt.mjs`) | yes | yes, one team self-test payment |
 | Receipt for a direct transfer (no x402) | yes, with and without a Memo | yes, two team self-test transfers (with and without a Memo) |
-| Post-quantum signature on a receipt (ML-DSA-44, `solana/verify-svm-pq.mjs`) | yes, one team self-test payment. In the source, not in the npm package yet | no, Solana has no registry on mainnet yet |
+| Post-quantum signature on a receipt (ML-DSA-44, `solana/verify-svm-pq.mjs`) | yes, one team self-test payment. In nirium-solana 0.5.0 | no, Solana has no registry on mainnet yet |
 | Pre-sign policy (`solana/policy/`) | yes, DENY / WAIT / ALLOW runs | yes, one team self-test purchase (ALLOWED, SIGNED) |
 | Pay and charge library (`solana/sdk/`) | yes | yes, the same purchase, with the published npm package |
 | x402 market (`solana/market/`) | yes | live on Fly; one team self-test sale so far |
