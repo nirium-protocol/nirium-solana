@@ -231,7 +231,7 @@ body { font-size: 16.5px; line-height: 1.65; }
 .display, h1, h2.big, h3, .tile-title, .story-title, .verdict, .brand b, .btn, .primary, .nav, .chainnav, .chip, .badge, .label, .state-pill, .toggles button { font-family: var(--font-poppins), var(--font-inter), system-ui, sans-serif; }
 h1, .display, .tile-title, .verdict { font-style: normal; text-transform: none; letter-spacing: -0.03em; }
 h1, .display { font-weight: 800; line-height: 1.12; text-wrap: balance; }
-.display { font-size: clamp(2.6rem, 6.4vw, 4.6rem); overflow-wrap: normal; }
+.display { font-size: clamp(2.3rem, 5.2vw, 3.9rem); overflow-wrap: normal; }
 .display em, :root[data-theme="light"] .display em { font-style: normal; background: none; -webkit-text-fill-color: currentColor; color: var(--chain-ink); -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 0 0.18em; border-radius: 0.22em; background-color: var(--chain); display: inline-block; transform: rotate(-1.5deg); }
 .wrap { max-width: 920px; }
 .wide { max-width: 1180px; }
