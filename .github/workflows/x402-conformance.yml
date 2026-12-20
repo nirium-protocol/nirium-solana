@@ -19,7 +19,7 @@ jobs:
       contents: read
       id-token: write
       attestations: write
-    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1.7.2
+    uses: atsp-protocol/x402-conformance/.github/workflows/conformance.yml@v1.8.0
     with:
       row: nirium-solana
       mode: url
