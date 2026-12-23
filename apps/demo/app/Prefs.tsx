@@ -45,7 +45,7 @@ export function Prefs({ children }: { children: React.ReactNode }) {
           <Link href="/explorer">{lang === "es" ? "Verificar" : "Verify"}</Link>
           <Link href="/sign">{lang === "es" ? "Firmar" : "Sign"}</Link>
           <Link href="/docs">Docs</Link>
-          <a href="https://nirium.xyz/developers">{lang === "es" ? "Desarrolladores" : "Developers"}</a>
+          <Link href="/developers">{lang === "es" ? "Desarrolladores" : "Developers"}</Link>
         </nav>
         <div className="toggles">
           <a className="allchains" href="https://nirium.xyz/chains">{t.allChains}</a>

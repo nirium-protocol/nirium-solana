@@ -1,0 +1,38 @@
+{
+  "version": "nirium-decision-v1",
+  "content_sha256": "8149fc5996e951ba6b33b10875b29dc311d686a69b4449d41e813ad4d2f27f11",
+  "record": {
+    "decision": {
+      "outcome": "ALLOWED",
+      "policyVersion": "rules-v1"
+    },
+    "intent": {
+      "amount": "10000",
+      "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+      "attempt": "d592fb8f2cd0beab1954f2c3bc3a58d3faef112b4fae0076c4f2304415bbe222",
+      "contextHash": "f0c63d50359d7f1289cbd2693efef71278b236fd4c7e08d8dc4ce84cd8c29532",
+      "decimals": 6,
+      "from": "Agz2K6geFEgXPGrbitCA5g4fJVd7jdD3VkbPe7iDz7tz",
+      "method": "GET",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "nonce": "selftest-2026-12-23-sol-ledger-02-held",
+      "payloadHash": "ba7d285c416351d1d70ff208e65d3dfcc473d53954affad241fc16d7ac3a03f2",
+      "resource": "http://localhost:4021/report",
+      "to": "4xdH6PvKDqntiHqFea5x6XQpJ4wtgrK5qS42nu7KQZt"
+    },
+    "labels": [
+      "selftest"
+    ],
+    "purpose": {
+      "note": "Report for the team: approved by a person, then paid",
+      "ref": "selftest-2026-12-23-sol-ledger-02-held"
+    }
+  },
+  "agent": {
+    "alg": "ed25519-solana",
+    "key": "Agz2K6geFEgXPGrbitCA5g4fJVd7jdD3VkbPe7iDz7tz",
+    "signature": "mR+lqatotDs4gqMRpbgU0JxPQxuEb8dV8Fis3JB4lOBCoolUITUG210YHWDjLBllufrN7qzrEYsniBIw1to0CQ==",
+    "statement": "nirium-audit-v1:8149fc5996e951ba6b33b10875b29dc311d686a69b4449d41e813ad4d2f27f11"
+  },
+  "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+}

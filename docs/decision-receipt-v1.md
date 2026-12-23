@@ -87,9 +87,9 @@ the payer signed something at that time.
    family, the signature is valid for `agent.key` (raw ed25519 over the UTF-8 statement on Solana;
    EIP-191 address recovery on EVM), and with a record `agent.key == record.intent.from`.
 
-There is nothing to check on-chain: the point of a refusal is that nothing reached the chain. For
-an `ALLOWED`/`SIGNED` decision, the payment receipt of the transfer that followed is the on-chain
-proof.
+None of this touches the chain: a refusal leaves nothing there. Whether the payment settled anyway,
+and how a payment that followed compares with what was decided, are separate questions with their own
+read-only checks: [ledger-check-v1.md](ledger-check-v1.md).
 
 ## Optional fields (receipt extensions)
 

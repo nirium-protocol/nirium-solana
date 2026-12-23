@@ -5,7 +5,7 @@ import { usePrefs } from "../Prefs";
 import { DOCS, EXAMPLES_URL, type Block, type Docs, type Example } from "@/lib/docs.ts";
 
 /** `code`, **bold** and [label](href), nothing else. */
-function rich(text: string): ReactNode[] {
+export function rich(text: string): ReactNode[] {
   return text.split(/(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/).map((s, i) => {
     if (s.startsWith("`")) return <code key={i}>{s.slice(1, -1)}</code>;
     if (s.startsWith("**")) return <strong key={i}>{s.slice(2, -2)}</strong>;
@@ -15,7 +15,7 @@ function rich(text: string): ReactNode[] {
   });
 }
 
-function Code({ text, name, t }: { text: string; name?: Example; t: Docs }) {
+export function Code({ text, name, t }: { text: string; name?: Example; t: Docs }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => { if (!copied) return; const id = setTimeout(() => setCopied(false), 1600); return () => clearTimeout(id); }, [copied]);
   const copy = () => navigator.clipboard.writeText(text).then(() => setCopied(true), () => {});

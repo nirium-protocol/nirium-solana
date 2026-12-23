@@ -37,3 +37,31 @@ declare module "nirium-solana" {
   const everything: Record<string, unknown>;
   export = everything;
 }
+
+declare module "nirium-solana/ledger" {
+  type Seen = { tx: string; slot: number; time: string | null; memo: string | null };
+  export type LedgerAnswer = {
+    status: "not_observed" | "observed" | "unknown";
+    reason?: "wrong_network" | "range_not_covered" | "too_many_transactions" | "unreadable_transaction" | "rpc_error";
+    detail?: string;
+    payment?: Seen & { index: string };
+    related: (Seen & { to: string | null; amount: string; asset: string | null; differs: string[] })[];
+    relatedComplete: boolean;
+    failed: Seen[];
+    range: { neededFrom: string; neededBecause: "format" | "since"; fromSlot: number | null; fromTime: string | null; toSlot: number | null; toTime: string | null };
+    read: { accounts: string[]; signatures: number };
+  };
+  export function checkDecisionOnLedger(doc: unknown, o?: { rpc?: string; since?: string | Date; maxPages?: number; maxRelated?: number }): Promise<LedgerAnswer>;
+  export type ComparedField = "network" | "from" | "to" | "asset" | "amount" | "nonce" | "resource";
+  export type Comparison = {
+    relation: "same_attempt" | "same_reference" | "unrelated";
+    outcome: string | null;
+    attempts: { decision: string; payment: string | null };
+    rows: { field: ComparedField; authorized: string; receipt: string | null; chain: string | null; equal: boolean | null }[];
+    differs: ComparedField[];
+    decision: { ok: boolean; checks: { name: string; ok: boolean; detail?: string }[] };
+    payment: { ok: boolean; checks: { name: string; ok: boolean; detail: string }[] };
+    tx: { signature: string; read: boolean; slot: number | null; time: string | null };
+  };
+  export function compareReceipts(decision: unknown, payment: unknown, o?: { rpc?: string }): Promise<Comparison>;
+}
