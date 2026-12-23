@@ -41,6 +41,7 @@ They are labeled `selftest` and are not usage. Nothing here has had an external 
 | [`vectors/`](vectors/README.md) | Conformance vectors: RFC 8785 canonical form and receipts with the verdict each must get |
 | [`solana/verify-svm-core.mjs`](solana/verify-svm-core.mjs) | Checks a receipt against an SPL `TransferChecked`: tx signature, top-level instruction index, Memo (the x402 nonce, or for a direct transfer the stated Memo or none), payer signature. The one verifier: the CLI, `verifyReceipt` and the browser run this file |
 | [`solana/verify-svm-pq.mjs`](solana/verify-svm-pq.mjs) | Checks the optional post-quantum signature of a receipt and that the payer registered that key on-chain before the payment |
+| [`solana/experiments/edgenet/`](solana/experiments/edgenet/README.md) | Experiment, not in the npm package: one ML-DSA-44 key signs both a payment and its receipt on Edgenet, Solana's post-quantum test cluster |
 | [`solana/verify-svm-receipt.mjs`](solana/verify-svm-receipt.mjs) | The command line for it (`npx -p nirium-solana nirium-verify-svm receipt.json`) |
 | [`solana/sdk/`](solana/sdk/README.md) | The library: `x402Serve` to charge, `createX402Fetch` to pay (with an optional policy), `bindReceipt` and `verifyReceipt` |
 | [`solana/policy/`](solana/policy/README.md) | Pre-sign policy: the transaction is decoded and checked, then your policy decides; a refused payment is never signed |
