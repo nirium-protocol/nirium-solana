@@ -58,6 +58,7 @@ export default function Home() {
           <h3 className="tile-title">{h.libraryTitle}</h3>
           <p>{h.libraryText}</p>
           <pre className="cmd"><code>npm install nirium-solana</code></pre>
+          <Link href="/docs">{h.docsCta} →</Link>
           <a href="https://www.npmjs.com/package/nirium-solana" target="_blank" rel="noreferrer">npmjs.com ↗</a>
           <a href={REPO} target="_blank" rel="noreferrer">{h.repoCta} ↗</a>
         </li>

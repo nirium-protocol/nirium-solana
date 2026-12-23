@@ -43,7 +43,7 @@ export function Prefs({ children }: { children: React.ReactNode }) {
         </Link>
         <nav className="nav" aria-label={lang === "es" ? "Sitio" : "Site"}>
           <a href="https://nirium.xyz/verify">{lang === "es" ? "Verificar" : "Verify"}</a>
-          <a href="https://nirium.xyz/docs">Docs</a>
+          <Link href="/docs">Docs</Link>
           <a href="https://nirium.xyz/developers">{lang === "es" ? "Desarrolladores" : "Developers"}</a>
         </nav>
         <div className="toggles">
