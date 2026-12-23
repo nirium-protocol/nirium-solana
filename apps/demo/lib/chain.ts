@@ -9,13 +9,24 @@ export const MAINNET = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
 export const NETWORKS: Record<string, { name: "devnet" | "mainnet"; rpc: string; usdc: string; cluster: string }> = {
   [DEVNET]: { name: "devnet", rpc: "https://api.devnet.solana.com", usdc: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", cluster: "?cluster=devnet" },
   // The public mainnet RPC answers 403 to any request that carries an Origin header, which every
-  // browser sends. Mainnet therefore needs an RPC URL the visitor brings.
+  // browser sends. In a browser, mainnet goes through MAINNET_BROWSER_RPC or a URL the visitor brings.
   [MAINNET]: { name: "mainnet", rpc: "https://api.mainnet-beta.solana.com", usdc: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", cluster: "" },
 };
+
+/** A public mainnet node, run by an independent company, that does answer browsers. It only keeps
+ *  recent payments (about a day, measured 23 Dec 2026), so "not there" never means "not real". */
+export const MAINNET_BROWSER_RPC = "https://solana-rpc.publicnode.com";
 
 const TOKEN_PROGRAMS = ["TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"];
 const MEMO_PROGRAM = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 export const SIGNATURE_RE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
+
+/** A transaction signature, bare or inside a block explorer link (…/tx/<signature>). */
+export function extractSignature(input: string): string | null {
+  const t = input.trim();
+  const s = /^https?:\/\//i.test(t) ? t.match(/\/tx\/([1-9A-HJ-NP-Za-km-z]{64,90})(?=[/?#]|$)/)?.[1] : t;
+  return s && SIGNATURE_RE.test(s) ? s : null;
+}
 
 export const explorerTxUrl = (sig: string, network: string) =>
   `https://explorer.solana.com/tx/${encodeURIComponent(sig)}${NETWORKS[network]?.cluster ?? ""}`;
@@ -70,7 +81,7 @@ export async function rpc<T>(url: string, method: string, params: unknown[]): Pr
   throw new RpcError(status === 429 ? "rate-limited" : "unreachable", `${method}: HTTP ${status}`);
 }
 
-export type Transfer = { index: string; from: string; to: string | null; amount: string; decimals: number | null; mint: string | null; usdc: boolean };
+export type Transfer = { index: string; from: string; to: string | null; amount: string; decimals: number | null; mint: string | null; usdc: boolean; checked: boolean };
 export type TxView = { network: string; signature: string; slot: number; blockTime: number | null; failed: boolean; transfers: Transfer[]; memos: string[] };
 
 type ParsedIx = { programId: string; parsed?: unknown };
@@ -105,6 +116,7 @@ export function readTransaction(tx: RpcTx, network: string, signature: string): 
       decimals: info.tokenAmount?.decimals ?? dest?.uiTokenAmount.decimals ?? null,
       mint,
       usdc: !!mint && mint === usdc,
+      checked: p.type === "transferChecked" && !info.multisigAuthority,
     });
   }
   return { network, signature, slot: tx.slot, blockTime: tx.blockTime ?? null, failed: tx.meta?.err !== null, transfers, memos };
@@ -113,7 +125,9 @@ export function readTransaction(tx: RpcTx, network: string, signature: string): 
 /** Looks a signature up on one network: finalized first, then confirmed. null = not there. */
 export async function lookupTransaction(signature: string, network: string, rpcUrl: string): Promise<TxView | null> {
   for (const commitment of ["finalized", "confirmed"]) {
-    const tx = await rpc<RpcTx>(rpcUrl, "getTransaction", [signature, { commitment, maxSupportedTransactionVersion: 1, encoding: "jsonParsed" }]);
+    const tx = await rpc<RpcTx>(rpcUrl, "getTransaction", [signature, { commitment, maxSupportedTransactionVersion: 1, encoding: "jsonParsed" }])
+      // -32602: the node says this cannot be a signature (wrong length), so there is nothing to find.
+      .catch((e: Error) => { if (/\(code -32602\)/.test(e.message)) return null; throw e; });
     if (tx) return readTransaction(tx, network, signature);
   }
   return null;
