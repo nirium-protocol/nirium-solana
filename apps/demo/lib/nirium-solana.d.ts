@@ -24,3 +24,8 @@ declare module "nirium-solana/decision" {
   export const DECISION_VERSION: string;
   export function verifyDecision(doc: unknown, opts?: { record?: unknown }): Promise<{ ok: boolean; checks: { name: string; ok: boolean; detail?: string }[] }>;
 }
+
+declare module "nirium-solana" {
+  const everything: Record<string, unknown>;
+  export = everything;
+}
