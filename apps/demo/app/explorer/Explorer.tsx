@@ -5,12 +5,17 @@
 // hashed back to the CID before anything is shown. The layout follows the structure of Prova's
 // Forensic Explorer (Prova-Solana/Prova, Apache-2.0): one input that detects what was pasted, then a
 // detail view. No code or text was copied from it.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { usePrefs } from "../Prefs";
-import { STORIES } from "@/lib/examples.ts";
+import { Paper } from "../Paper";
+import { PAGE_TEXT } from "@/lib/page-text.ts";
+import { GROUPS, STORIES, type Group, type Story } from "@/lib/examples.ts";
+import { fromFragment } from "@/lib/sign.ts";
+import heroReceipt from "../../../../evidence/2026-11-27/solana-devnet-market-fly-binding.json" with { type: "json" };
 import { fetchCid, type Attempt } from "@/lib/ipfs.ts";
 import { classify, classifyDoc, verifyReceipt, checkOffline, isChainCheck, reasonKey, FOREIGN_URL, type Verdict } from "@/lib/receipt.ts";
-import { DEVNET, MAINNET, NETWORKS, cleanRpcUrl, explorerTxUrl, formatUnits, lookupTransaction, rpcFailureOf, type RpcFailure, type TxView } from "@/lib/chain.ts";
+import { DEVNET, MAINNET, MAINNET_BROWSER_RPC, NETWORKS, cleanRpcUrl, explorerTxUrl, formatUnits, lookupTransaction, rpcFailureOf, type RpcFailure, type TxView } from "@/lib/chain.ts";
 import type { Check } from "nirium-solana/verify";
 import { verifyDecision } from "nirium-solana/decision";
 import { links, edit, cachingFetch, withFetch, type Edit } from "@/lib/mechanism.ts";
@@ -18,14 +23,14 @@ import { Mechanism } from "./Mechanism";
 
 type Source = { cid: string; gateway: string; cidCheck: boolean | null };
 type Result =
-  | { kind: "receipt"; network: string; verdict: Verdict; source: Source | null; original: Record<string, any>; doc: Record<string, any>; tx: TxView | null; edits: Edit[] }
+  | { kind: "receipt"; network: string; verdict: Verdict; source: Source | null; original: Record<string, any>; doc: Record<string, any>; tx: TxView | null; edits: Edit[]; rpc: string | null }
   | { kind: "decision"; network: string; ok: boolean; checks: Check[]; source: Source | null; doc: Record<string, any> }
-  | { kind: "partial"; checks: Check[]; source: Source | null }
-  | { kind: "tx"; found: TxView[]; mainnetSkipped: boolean; error: RpcFailure | null }
+  | { kind: "partial"; checks: Check[]; source: Source | null; why: "too-old" | "node-down" }
+  | { kind: "tx"; found: TxView[]; publicMainnet: boolean; error: RpcFailure | null }
   | { kind: "foreign"; family: "stellar" | "evm"; cid: string | null }
   | { kind: "mismatch"; cid: string; gateway: string }
   | { kind: "not-found"; cid: string; attempts: Attempt[] }
-  | { kind: "invalid"; reason: "not-json" | "not-a-receipt" | "unknown-network" | "unrecognized" };
+  | { kind: "invalid"; reason: "not-json" | "not-a-receipt" | "unknown-network" | "unrecognized" | "bad-link" };
 
 const short = (s: string) => (s.length > 20 ? `${s.slice(0, 8)}…${s.slice(-8)}` : s);
 const host = (url: string) => url.replace(/^https:\/\//, "");
@@ -44,6 +49,10 @@ export function Explorer() {
   const rpcUrl = rpcText.trim() ? cleanRpcUrl(rpcText) : null;
   const rpcBad = rpcText.trim() !== "" && !rpcUrl;
   const detected = text.trim() ? classify(text) : null;
+  const v = PAGE_TEXT[lang].verify;
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [group, setGroup] = useState<Group | null>(null);
+  const [allShown, setAllShown] = useState(false); // small screens start with six examples
 
   async function checkDoc(doc: any, source: Source | null, firstEdit?: Edit) {
     const c = classifyDoc(doc);
@@ -54,10 +63,17 @@ export function Explorer() {
       return setResult({ kind: "decision", network: c.network, ok: v.ok, checks: v.checks.map((k) => ({ ...k, detail: k.detail ?? "" })), source, doc: c.doc });
     }
     if (c.kind !== "receipt") return setResult({ kind: "invalid", reason: c.kind === "invalid" ? c.reason : "not-a-receipt" });
-    if (c.network === MAINNET && !rpcUrl) { setRpcOpen(true); return setResult({ kind: "partial", checks: checkOffline(c.doc), source }); }
     setBusy("checking");
     // A custom RPC is only for the network it serves; devnet receipts use the public devnet RPC.
-    const rpc = c.network === MAINNET ? rpcUrl : null;
+    // Without one, mainnet asks a public node that forgets payments after about a day: a payment it
+    // does not have, or an error, is reported as not checked, never as invalid.
+    let rpc = c.network === MAINNET ? rpcUrl : null;
+    if (c.network === MAINNET && !rpc) {
+      let why: "too-old" | "node-down" = "too-old";
+      const known = await lookupTransaction(c.doc.record.payment.tx, MAINNET, MAINNET_BROWSER_RPC).catch(() => { why = "node-down"; return null; });
+      if (!known) { setRpcOpen(true); return setResult({ kind: "partial", checks: checkOffline(c.doc), source, why }); }
+      rpc = MAINNET_BROWSER_RPC;
+    }
     // One caching fetch per receipt: the edits below re-run the verifier on the answers read here.
     const f = cachingFetch();
     fetchRef.current = f;
@@ -65,7 +81,7 @@ export function Explorer() {
       verifyReceipt(c.doc, c.network, rpc),
       lookupTransaction(c.doc.record.payment.tx, c.network, rpc ?? NETWORKS[c.network].rpc).catch(() => null),
     ]));
-    const base = { kind: "receipt" as const, network: c.network, verdict, source, original: c.doc, doc: c.doc, tx, edits: [] as Edit[] };
+    const base = { kind: "receipt" as const, network: c.network, verdict, source, original: c.doc, doc: c.doc, tx, edits: [] as Edit[], rpc };
     setResult(base);
     if (firstEdit) await applyEdits(base, [firstEdit]);
   }
@@ -74,7 +90,7 @@ export function Explorer() {
     setRechecking(true);
     try {
       const doc = edits.reduce((d, e) => edit(d, e), r.original);
-      const verdict = await withFetch(fetchRef.current ?? fetch, () => verifyReceipt(doc, r.network, r.network === MAINNET ? rpcUrl : null));
+      const verdict = await withFetch(fetchRef.current ?? fetch, () => verifyReceipt(doc, r.network, r.rpc));
       setResult({ ...r, doc, verdict, edits });
     } finally {
       setRechecking(false);
@@ -106,20 +122,29 @@ export function Explorer() {
       setBusy("checking");
       const found: TxView[] = [];
       let error: RpcFailure | null = null;
-      const targets: [string, string][] = [[DEVNET, NETWORKS[DEVNET].rpc]];
-      if (rpcUrl) targets.unshift([MAINNET, rpcUrl]);
+      const targets: [string, string][] = [[MAINNET, rpcUrl ?? MAINNET_BROWSER_RPC], [DEVNET, NETWORKS[DEVNET].rpc]];
       for (const [network, url] of targets) {
         try { const v = await lookupTransaction(c.signature, network, url); if (v) found.push(v); }
         catch (e) { error = rpcFailureOf(e) ?? "unreachable"; }
       }
-      setResult({ kind: "tx", found, mainnetSkipped: !rpcUrl, error });
+      setResult({ kind: "tx", found, publicMainnet: !rpcUrl, error: found.length ? null : error });
     } finally {
       setBusy(null);
     }
   }
 
-  // Shareable: /explorer?cid=Qm… runs once on load.
+  // Shareable, run once on load: /explorer?cid=Qm…, or /explorer#r=… with the whole receipt after
+  // the #, which the browser does not send to any server.
   useEffect(() => {
+    if (location.hash.startsWith("#r=")) {
+      const shared = fromFragment(location.hash);
+      let whole = false;
+      try { whole = !!shared && typeof JSON.parse(shared) === "object"; } catch { whole = false; }
+      if (!shared || !whole) return setResult({ kind: "invalid", reason: "bad-link" });
+      setText(shared);
+      run(shared);
+      return;
+    }
     const cid = new URLSearchParams(location.search).get("cid");
     if (cid) { setText(cid); run(cid); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -135,25 +160,34 @@ export function Explorer() {
     run(content);
   }
 
-  function open(value: string, firstEdit?: Edit) {
+  function open(s: Story) {
+    const value = s.cid ?? JSON.stringify(s.doc);
     setText(value);
-    run(value, firstEdit);
+    run(value, s.edit);
     resultRef.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   }
 
   return (
-    <main className="wrap">
-      <section className="hero">
-        <p className="badge">{t.eyebrow}</p>
-        <h1 className="display">{t.titlePre} <em>{t.titleEm}</em></h1>
-        <p className="lead">{t.intro}</p>
+    <main className="wrap wide checker">
+      <section className="hero home">
+        <div className="hero-copy">
+          <p className="badge">{t.eyebrow}</p>
+          <h1 className="display">{t.titlePre} <em>{t.titleEm}</em></h1>
+          <p className="lead">{t.intro}</p>
+          <div className="ctas">
+            <button type="button" className="btn" onClick={() => { inputRef.current?.focus({ preventScroll: true }); inputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>{v.heroCheck} <span aria-hidden="true">→</span></button>
+            <button type="button" className="btn ghost" disabled={!!busy} onClick={() => open(STORIES[0])}>{v.heroExample}</button>
+          </div>
+          <Ticks items={v.ticks} />
+        </div>
+        <HeroPaper />
       </section>
 
       <form className="card search" onSubmit={(e) => { e.preventDefault(); run(); }}
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
         <label className="label" htmlFor="q">{t.inputLabel}</label>
         <div className={`row${dragging ? " over" : ""}`}>
-          <input id="q" className="field" type="text" autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="go"
+          <input ref={inputRef} id="q" className="field" type="text" autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="go"
             value={text} placeholder={t.placeholder} onChange={(e) => setText(e.target.value)} aria-describedby="q-hint" disabled={!!busy} />
           <button className="btn" type="submit" disabled={!!busy || !text.trim()}>{busy ? t.checking : t.check} <span aria-hidden="true">→</span></button>
         </div>
@@ -161,30 +195,89 @@ export function Explorer() {
         <details className="rpc" open={rpcOpen} onToggle={(e) => setRpcOpen((e.target as HTMLDetailsElement).open)}>
           <summary>{t.rpcLabel}</summary>
           <input id="rpc" className="field" type="url" inputMode="url" autoComplete="off" value={rpcText} onChange={(e) => setRpcText(e.target.value)} aria-label={t.rpcLabel} aria-invalid={rpcBad} aria-describedby="rpc-hint" placeholder="https://" />
-          <p id="rpc-hint" className="hint">{rpcBad ? t.rpcBad : t.rpcHint}</p>
+          <p id="rpc-hint" className="hint">{rpcBad ? t.rpcBad : v.rpcHint}</p>
         </details>
       </form>
 
+      <section ref={resultRef} className="result checker-result" aria-live="polite" aria-busy={!!busy}>
+        {busy && <div className="card working"><span className="spinner" aria-hidden="true" />{busy === "fetching" ? t.fetching : t.checking}</div>}
+        {!busy && result && <ResultView result={result} onEdit={onEdit} rechecking={rechecking} />}
+      </section>
+
       <section aria-labelledby="ex-title" className="stories">
-        <h2 id="ex-title" className="label">{t.examples}</h2>
-        <ul>
-          {STORIES.map((s) => (
+        <h2 id="ex-title" className="label">{v.examplesTitle}</h2>
+        <p className="section-lead">{v.examplesLead}</p>
+        <div className="chips" role="group" aria-label={v.examplesTitle}>
+          {[null, ...GROUPS].map((g) => (
+            <button key={g ?? "all"} type="button" aria-pressed={group === g} onClick={() => setGroup(g)}>{g ? v.groups[g] : v.all} <span>{g ? STORIES.filter((s) => s.group === g).length : STORIES.length}</span></button>
+          ))}
+        </div>
+        <ul className={group || allShown ? undefined : "few"}>
+          {STORIES.filter((s) => !group || s.group === group).map((s) => (
             <li key={s.title.en}>
-              <button type="button" className="story" onClick={() => open(s.cid, "edit" in s ? s.edit : undefined)} disabled={!!busy}>
+              <button type="button" className="story" onClick={() => open(s)} disabled={!!busy}>
+                <span className={`expect ${s.expected}`}>{v.expected[s.expected]}</span>
                 <span className="story-title">{s.title[lang]}</span>
                 <span className="story-text">{s.text[lang]}</span>
-                <span className="story-meta"><span className="tag">{t.selftest}</span><span className="mono">{short(s.cid)}</span></span>
+                <span className="story-meta"><span className="tag">{t.selftest}</span><b>{v.open} →</b></span>
               </button>
             </li>
           ))}
         </ul>
+        {!group && !allShown && <button type="button" className="btn ghost more" onClick={() => setAllShown(true)}>{v.showAll}</button>}
       </section>
 
-      <section ref={resultRef} className="result" aria-live="polite" aria-busy={!!busy}>
-        {busy && <div className="card working"><span className="spinner" aria-hidden="true" />{busy === "fetching" ? t.fetching : t.checking}</div>}
-        {!busy && result && <ResultView result={result} onEdit={onEdit} rechecking={rechecking} />}
+      <section className="steps" aria-labelledby="steps-title">
+        <h2 id="steps-title" className="label">{v.stepsTitle}</h2>
+        <Steps items={v.steps} numbered />
       </section>
+
+      <div className="pair">
+        <section className="card tile">
+          <h2 className="tile-title">{v.signTitle}</h2>
+          <p>{v.signText}</p>
+          <Link className="btn" href="/sign">{v.signCta} <span aria-hidden="true">→</span></Link>
+        </section>
+        <section className="card tile">
+          <h2 className="tile-title">{v.aloneTitle}</h2>
+          <p>{v.aloneText}</p>
+          <pre className="cmd"><code>{CLI}</code></pre>
+          <Link href="/docs">Docs →</Link>
+        </section>
+      </div>
     </main>
+  );
+}
+
+const CLI = "npx -p nirium-solana nirium-verify-svm receipt.json";
+
+export function Ticks({ items }: { items: string[] }) {
+  return <ul className="ticks">{items.map((x) => <li key={x}><Mark ok /> {x}</li>)}</ul>;
+}
+
+export function Steps({ items, numbered }: { items: [string, string][]; numbered?: boolean }) {
+  const List = numbered ? "ol" : "ul";
+  return <List className="step-cards">{items.map(([title, text], i) => <li key={title}>{numbered && <span aria-hidden="true">{i + 1}</span>}<h3>{title}</h3><p>{text}</p></li>)}</List>;
+}
+
+/** A real receipt the visitor can alter: the stamp is the verifier's answer, computed right here. */
+function HeroPaper() {
+  const { lang } = usePrefs();
+  const v = PAGE_TEXT[lang].verify;
+  const [cheat, setCheat] = useState(false);
+  const { doc, ok } = useMemo(() => {
+    const doc: Record<string, any> = structuredClone(heroReceipt);
+    if (cheat) doc.record.payment.amount = "1000000";
+    return { doc, ok: checkOffline(doc).every((c) => c.ok) };
+  }, [cheat]);
+  const p = doc.record.payment;
+  return (
+    <div className="slip-stage">
+      <Paper changed={cheat ? "amount" : undefined} stamp={{ state: ok ? "valid" : "invalid", text: ok ? v.stampOk : v.stampBad }}
+        data={{ amount: Number(formatUnits(p.amount, p.decimals)).toFixed(2), to: p.to, from: p.from, forWhat: doc.record.purpose.note, ref: doc.record.purpose.ref, network: "devnet", signed: doc.agent.key }} />
+      <button type="button" className="btn small-btn cheat" aria-pressed={cheat} onClick={() => setCheat(!cheat)}>{cheat ? v.restore : v.cheat}</button>
+      <p className="slip-note" aria-live="polite">{cheat ? v.paperNoteBad : v.paperNote}</p>
+    </div>
   );
 }
 
@@ -200,8 +293,9 @@ function SourceLine({ source }: { source: Source | null }) {
 }
 
 function ResultView({ result, onEdit, rechecking }: { result: Result; onEdit: (e: Edit | null) => void; rechecking: boolean }) {
-  const { t } = usePrefs();
-  if (result.kind === "invalid") return <p className="card note">{t.invalidInput[result.reason]}</p>;
+  const { lang, t } = usePrefs();
+  const w = PAGE_TEXT[lang].verify;
+  if (result.kind === "invalid") return <p className="card note">{result.reason === "bad-link" ? w.badLink : t.invalidInput[result.reason]}</p>;
   if (result.kind === "tx") return <TxResult result={result} />;
   if (result.kind === "foreign") {
     const href = result.family === "stellar" && result.cid ? `${FOREIGN_URL.stellar}?cid=${encodeURIComponent(result.cid)}` : result.family === "evm" && result.cid ? `${FOREIGN_URL.evm}?cid=${encodeURIComponent(result.cid)}` : FOREIGN_URL[result.family];
@@ -222,7 +316,7 @@ function ResultView({ result, onEdit, rechecking }: { result: Result; onEdit: (e
       <p className="verdict incomplete"><Mark ok={null} /> {t.partial}</p>
       <p>{t.partialLead}</p>
       <CheckGroup title={t.groupReceipt} checks={result.checks} />
-      <div className="card note"><p>{t.needsRpc}</p><pre className="cmd"><code>npx -p nirium-solana nirium-verify-svm receipt.json</code></pre></div>
+      <div className="card note"><p>{result.why === "too-old" ? w.tooOld : w.nodeDown}</p><pre className="cmd"><code>{CLI}</code></pre></div>
     </div>
   );
   const v = result.verdict;
@@ -275,11 +369,12 @@ function CheckGroup({ title, checks }: { title: string; checks: Check[] }) {
 
 function TxResult({ result }: { result: Extract<Result, { kind: "tx" }> }) {
   const { lang, t } = usePrefs();
+  const w = PAGE_TEXT[lang].verify;
   return (
     <div>
       {result.error && <p className="card note warn">{t.rpcError[result.error]}</p>}
-      {result.mainnetSkipped && <p className="card note">{t.txMainnetSkipped}</p>}
-      {!result.found.length && !result.error && <p className="card note">{t.txNotFound}</p>}
+      {!result.found.length && !result.error && <p className="card note">{w.txNotFound}</p>}
+      {!result.found.length && result.publicMainnet && <p className="card note">{w.txMainnetNote}</p>}
       {result.found.map((v) => (
         <article key={v.network} className="group">
           <h3>{t.txTitle} <span className="net">{t.txOn} {NETWORKS[v.network].name}</span></h3>
@@ -300,6 +395,7 @@ function TxResult({ result }: { result: Extract<Result, { kind: "tx" }> }) {
             </dl>
           ))}
           <a href={explorerTxUrl(v.signature, v.network)} target="_blank" rel="noreferrer">{t.explorerLink}</a>
+          {v.transfers.some((x) => x.usdc) && !v.failed && <p><Link href={`/sign?tx=${v.signature}`}>{w.signThis} →</Link></p>}
         </article>
       ))}
     </div>

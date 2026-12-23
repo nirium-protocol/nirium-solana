@@ -4,7 +4,7 @@
 
 import { verifyBinding, contentSha256, ed25519Valid, STATEMENT_PREFIX, VERSION, type Check } from "nirium-solana/verify";
 import { extractCid } from "./ipfs.ts";
-import { NETWORKS, MAINNET, SIGNATURE_RE, rpcFailureOf, type RpcFailure } from "./chain.ts";
+import { NETWORKS, MAINNET, extractSignature, rpcFailureOf, type RpcFailure } from "./chain.ts";
 
 export type Input =
   | { kind: "receipt"; doc: Record<string, any>; network: string }
@@ -26,7 +26,8 @@ export function classify(text: string): Input {
   }
   const cid = extractCid(t);
   if (cid) return { kind: "cid", cid };
-  if (SIGNATURE_RE.test(t)) return { kind: "signature", signature: t };
+  const signature = extractSignature(t);
+  if (signature) return { kind: "signature", signature };
   if (/^0x[0-9a-fA-F]{64}$/.test(t)) return { kind: "foreign", family: "evm" };
   return { kind: "invalid", reason: "unrecognized" };
 }

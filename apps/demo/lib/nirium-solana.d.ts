@@ -5,7 +5,15 @@ declare module "nirium-solana/verify" {
   export function contentSha256(record: unknown): string;
   export const VERSION: string;
   export const STATEMENT_PREFIX: string;
+  export function bytesToBase64(b: Uint8Array): string;
   export function ed25519Valid(keyBase58: string, message: string, signatureBase64: string): boolean;
+}
+
+declare module "nirium-solana/receipt" {
+  export function bindReceipt(o: {
+    tx: string; network: string; ref: string; mode?: "x402" | "direct"; note?: string; labels?: string[]; index?: number; rpcUrl?: string; waitMs?: number;
+    signer?: { address: string; signMessages: (m: { content: Uint8Array; signatures: Record<string, never> }[]) => Promise<Record<string, Uint8Array>[]> };
+  }): Promise<Record<string, any>>;
 }
 
 declare module "nirium-solana/policy/x402-fetch" {

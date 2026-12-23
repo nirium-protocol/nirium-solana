@@ -1,71 +1,142 @@
-// Examples as stories: receipts the team anchored on Nirium's Audit Trail, opened by CID so they go
-// through the same gateway fetch and CID recomputation as anything a visitor pastes. All of them are
-// the team's own test payments and are labeled that way on the page.
-// The first one runs every check on its own; the mainnet one needs the visitor's RPC, so it goes near the end.
-export const STORIES = [
+// Examples as stories: receipts of the team's own test payments, labeled that way on the page. The
+// ones with a CID are fetched from public gateways and their CID is recomputed, like anything a
+// visitor pastes; the others are the files in evidence/, opened as pasted JSON.
+// The first one runs every check on its own, without the visitor's RPC.
+import directMemo from "../../../evidence/2026-12-09/solana-devnet-direct-memo-binding.json" with { type: "json" };
+import directNoMemo from "../../../evidence/2026-12-09/solana-devnet-direct-nomemo-binding.json" with { type: "json" };
+import pqTampered from "../../../evidence/2026-12-16/solana-devnet-pq-tampered-signature.json" with { type: "json" };
+import pqOtherKey from "../../../evidence/2026-12-16/solana-devnet-pq-other-key.json" with { type: "json" };
+import pqLate from "../../../evidence/2026-12-16/solana-devnet-pq-registered-after.json" with { type: "json" };
+import type { Edit } from "./mechanism.ts";
+
+type Words = { en: string; es: string };
+export const GROUPS = ["payments", "stopped", "caught", "quantum", "other"] as const;
+export type Group = (typeof GROUPS)[number];
+/** What the page should answer: every check passes, at least one fails, or it is not a full verdict here. */
+export type Expected = "valid" | "invalid" | "partial" | "foreign";
+export type Story = { group: Group; expected: Expected; title: Words; text: Words; edit?: Edit } & ({ cid: string; doc?: undefined } | { cid?: undefined; doc: Record<string, any> });
+
+const SALE = "QmWMvQ8pcAGs2fojuZvUzxj68VvZfdYYpbR8gqL6j9cCi6";
+
+export const STORIES: readonly Story[] = [
   {
-    cid: "QmWMvQ8pcAGs2fojuZvUzxj68VvZfdYYpbR8gqL6j9cCi6",
+    group: "payments", expected: "valid", cid: SALE,
     title: { en: "A payment on devnet, checked end to end", es: "Un pago en devnet, comprobado de punta a punta" },
     text: {
-      en: "The same kind of receipt on devnet, where the public RPC answers browsers: every check runs, including the ones against the chain.",
-      es: "El mismo tipo de recibo en devnet, donde el RPC público sí responde al navegador: corren todas las comprobaciones, también las de la cadena.",
+      en: "One cent of test money. Every check runs in front of you, including the ones against the chain.",
+      es: "Un centavo de prueba. Todas las revisiones corren frente a ti, también las que se hacen contra la cadena.",
     },
   },
   {
-    cid: "QmWMvQ8pcAGs2fojuZvUzxj68VvZfdYYpbR8gqL6j9cCi6",
-    edit: "amount",
-    title: { en: "An edited receipt", es: "Un recibo editado" },
+    group: "payments", expected: "valid", doc: directMemo,
+    title: { en: "A plain transfer, with an order number", es: "Una transferencia normal, con número de orden" },
     text: {
-      en: "The devnet receipt with its amount changed in this page after it was signed. Watch which links break, and why.",
-      es: "El recibo de devnet con el monto cambiado en esta página después de firmarse. Mira qué líneas se rompen, y por qué.",
+      en: "No shop and no API: money sent from one wallet to another. The order number is on the chain too, so both sides must match.",
+      es: "Sin tienda ni API: dinero enviado de una cartera a otra. El número de orden también quedó en la cadena, así que los dos lados deben coincidir.",
     },
   },
   {
-    cid: "QmT4qw5QpF2ffB2o1BQcpbGQDG8gRuu7bzDJqFhPU1VUkb",
-    title: { en: "A payment that never happened", es: "Un pago que nunca ocurrió" },
+    group: "payments", expected: "valid", doc: directNoMemo,
+    title: { en: "A transfer that says nothing on chain", es: "Una transferencia que no dice nada en la cadena" },
     text: {
-      en: "The payer's policy refused a $0.01 payment on devnet before signing it: above its $0.005 limit. Nothing reached the chain; this receipt, signed by the payer, is the record of the attempt.",
-      es: "La política de quien paga rechazó un pago de $0.01 en devnet antes de firmarlo: pasaba su límite de $0.005. Nada llegó a la cadena; este recibo, firmado por quien paga, es el registro del intento.",
+      en: "The chain shows an amount and two addresses. The reason lives only in this receipt, signed by the wallet that paid.",
+      es: "La cadena muestra un monto y dos direcciones. El motivo vive solo en este recibo, firmado por la cartera que pagó.",
     },
   },
   {
-    cid: "QmeJ1CscYeUdbAvyxccXDYa337YxdNCizdwmvmTvLtPJ6w",
-    title: { en: "A second, post-quantum signature", es: "Una segunda firma, post-cuántica" },
-    text: {
-      en: "A devnet payment whose receipt is signed twice: with the wallet's own key and with ML-DSA-44. The second key was registered on chain before the payment.",
-      es: "Un pago en devnet con el recibo firmado dos veces: con la llave de la cartera y con ML-DSA-44. La segunda llave quedó registrada en la cadena antes del pago.",
-    },
-  },
-  {
-    cid: "QmWccVYqxr7SUrZiaF5RQur6og8eBirKnGYrXivD9d25w3",
-    title: { en: "A payment held for a person", es: "Un pago retenido para que lo apruebe una persona" },
-    text: {
-      en: "The same $0.01 on devnet, held before signing because anything above $0.005 needs a person's approval. Nothing was signed while it waited.",
-      es: "Los mismos $0.01 en devnet, retenidos antes de firmar porque todo lo que pase de $0.005 necesita que lo apruebe una persona. Mientras esperaba no se firmó nada.",
-    },
-  },
-  {
-    cid: "QmXmmVHWqGHDCgp6WLQCienWqkA16CyKf5dKP84EhTtFLA",
+    group: "payments", expected: "valid", cid: "QmXmmVHWqGHDCgp6WLQCienWqkA16CyKf5dKP84EhTtFLA",
     title: { en: "A sale of the x402 market", es: "Una venta del market x402" },
     text: {
-      en: "A $0.01 query to Nirium's x402 market for Solana network data, on devnet. The payer signed this receipt for that exact transfer, with the order reference as the Memo.",
-      es: "Una consulta de $0.01 al market x402 de Nirium por datos de la red de Solana, en devnet. Quien pagó firmó este recibo para esa transferencia exacta, con la referencia de la orden como Memo.",
+      en: "A program paid $0.01 for one answer about the Solana network, on devnet. The payer signed this receipt for that exact transfer.",
+      es: "Un programa pagó $0.01 por una respuesta sobre la red de Solana, en devnet. Quien pagó firmó este recibo para esa transferencia exacta.",
     },
   },
   {
-    cid: "Qme4Cwz5suiYQ5bRKjQqvxFdtRWwDQSbE5m2ZxLNq8Vuhg",
+    group: "payments", expected: "partial", cid: "Qme4Cwz5suiYQ5bRKjQqvxFdtRWwDQSbE5m2ZxLNq8Vuhg",
     title: { en: "The first payment on Solana mainnet", es: "El primer pago en Solana mainnet" },
     text: {
-      en: "0.01 USDC on 27 Nov 2026 (UTC), the order reference written on chain as the Memo. Without your own mainnet RPC, the page shows what it can check and says what is missing.",
-      es: "0.01 USDC el 27 nov 2026 (UTC), con la referencia de la orden escrita en la cadena como Memo. Sin tu propio RPC de mainnet, la página muestra lo que puede comprobar y dice qué falta.",
+      en: "0.01 USDC on 27 Nov 2026 (UTC). It is too old for the free public node, so the page checks the signature, says what is missing and does not call it valid.",
+      es: "0.01 USDC el 27 nov 2026 (UTC). Ya es viejo para el nodo público gratuito, así que la página revisa la firma, dice qué falta y no lo llama válido.",
     },
   },
   {
-    cid: "QmNjcqmY3xCnHfpvj8KXj9ZhKFEzyrMmXEQ8jNfBkhpZMz",
+    group: "stopped", expected: "valid", cid: "QmT4qw5QpF2ffB2o1BQcpbGQDG8gRuu7bzDJqFhPU1VUkb",
+    title: { en: "A payment that never happened", es: "Un pago que nunca ocurrió" },
+    text: {
+      en: "The payer’s limit was $0.005 and the price was $0.01, so it was refused before signing. The chain knows nothing about it. This receipt does.",
+      es: "El límite era de $0.005 y el precio de $0.01, así que se rechazó antes de firmar. La cadena no sabe nada de esto. Este recibo sí.",
+    },
+  },
+  {
+    group: "stopped", expected: "valid", cid: "QmWccVYqxr7SUrZiaF5RQur6og8eBirKnGYrXivD9d25w3",
+    title: { en: "A payment held for a person", es: "Un pago retenido para que lo apruebe una persona" },
+    text: {
+      en: "Anything above $0.005 needed a person’s approval. Nothing was signed while it waited.",
+      es: "Todo lo que pasara de $0.005 necesitaba que lo aprobara una persona. Mientras esperaba no se firmó nada.",
+    },
+  },
+  {
+    group: "caught", expected: "invalid", cid: SALE, edit: "amount",
+    title: { en: "Someone changed the amount", es: "Alguien cambió el monto" },
+    text: {
+      en: "The first receipt, with its amount changed in this page after it was signed. Watch which lines break, and why.",
+      es: "El primer recibo, con el monto cambiado en esta página después de firmarse. Mira qué líneas se rompen, y por qué.",
+    },
+  },
+  {
+    group: "caught", expected: "invalid", doc: directMemo, edit: "destination",
+    title: { en: "Someone changed who got paid", es: "Alguien cambió a quién se le pagó" },
+    text: {
+      en: "The receipt now names another wallet. The chain still remembers where the money went.",
+      es: "El recibo ahora nombra otra cartera. La cadena sigue recordando a dónde llegó el dinero.",
+    },
+  },
+  {
+    group: "caught", expected: "invalid", doc: directNoMemo, edit: "purpose",
+    title: { en: "Someone changed what it was for", es: "Alguien cambió para qué fue" },
+    text: {
+      en: "The money matches, only the reason was rewritten. The chain cannot notice that. The payer’s signature does.",
+      es: "El dinero coincide, solo se reescribió el motivo. La cadena no puede notarlo. La firma de quien pagó sí.",
+    },
+  },
+  {
+    group: "quantum", expected: "valid", cid: "QmeJ1CscYeUdbAvyxccXDYa337YxdNCizdwmvmTvLtPJ6w",
+    title: { en: "A second, post-quantum signature", es: "Una segunda firma, post-cuántica" },
+    text: {
+      en: "Signed twice: with the wallet’s own key and with ML-DSA-44. The second key was registered on chain before the payment.",
+      es: "Firmado dos veces: con la llave de la cartera y con ML-DSA-44. La segunda llave quedó registrada en la cadena antes del pago.",
+    },
+  },
+  {
+    group: "quantum", expected: "invalid", doc: pqTampered,
+    title: { en: "One byte of that signature changed", es: "Un byte de esa firma, cambiado" },
+    text: {
+      en: "The wallet’s signature still holds, the post-quantum one does not. One failure is enough to say no.",
+      es: "La firma de la cartera sigue bien, la post-cuántica no. Con una falla basta para decir que no.",
+    },
+  },
+  {
+    group: "quantum", expected: "invalid", doc: pqOtherKey,
+    title: { en: "A good signature, by a key nobody registered", es: "Una firma correcta, de una llave que nadie registró" },
+    text: {
+      en: "The math is right and the answer is still no: the payer never registered that key.",
+      es: "La cuenta sale bien y la respuesta sigue siendo no: quien pagó nunca registró esa llave.",
+    },
+  },
+  {
+    group: "quantum", expected: "invalid", doc: pqLate,
+    title: { en: "A key registered after the payment", es: "Una llave registrada después del pago" },
+    text: {
+      en: "The key exists, but it was registered days after this payment. Signing backwards in time does not count.",
+      es: "La llave existe, pero se registró días después de este pago. Firmar hacia atrás en el tiempo no cuenta.",
+    },
+  },
+  {
+    group: "other", expected: "foreign", cid: "QmNjcqmY3xCnHfpvj8KXj9ZhKFEzyrMmXEQ8jNfBkhpZMz",
     title: { en: "A receipt from another network", es: "Un recibo de otra red" },
     text: {
       en: "A payment on Avalanche Fuji. This page recognizes it and sends you to the page that checks Avalanche.",
       es: "Un pago en Avalanche Fuji. Esta página lo reconoce y te manda a la que comprueba Avalanche.",
     },
   },
-] as const;
+];

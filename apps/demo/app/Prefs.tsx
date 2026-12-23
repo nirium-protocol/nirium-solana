@@ -42,7 +42,8 @@ export function Prefs({ children }: { children: React.ReactNode }) {
           <Logo /><b>NIRIUM</b> <span className="chip">Solana</span><span className="sr">, {t.home}</span>
         </Link>
         <nav className="nav" aria-label={lang === "es" ? "Sitio" : "Site"}>
-          <a href="https://nirium.xyz/verify">{lang === "es" ? "Verificar" : "Verify"}</a>
+          <Link href="/explorer">{lang === "es" ? "Verificar" : "Verify"}</Link>
+          <Link href="/sign">{lang === "es" ? "Firmar" : "Sign"}</Link>
           <Link href="/docs">Docs</Link>
           <a href="https://nirium.xyz/developers">{lang === "es" ? "Desarrolladores" : "Developers"}</a>
         </nav>

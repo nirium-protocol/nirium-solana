@@ -47,6 +47,12 @@ export default function Home() {
           <Link href="/explorer">{h.verifyLink} →</Link>
         </li>
         <li className="card tile">
+          <p className="state-pill live">{h.signPill}</p>
+          <h3 className="tile-title">{h.signTitle}</h3>
+          <p>{h.signText}</p>
+          <Link href="/sign">{h.signLink} →</Link>
+        </li>
+        <li className="card tile">
           <p className="state-pill live">{h.charging}</p>
           <h3 className="tile-title">{h.marketTitle}</h3>
           <p>{h.marketText}</p>
