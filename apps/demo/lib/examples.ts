@@ -4,6 +4,8 @@
 // The first one runs every check on its own, without the visitor's RPC.
 import directMemo from "../../../evidence/2026-12-09/solana-devnet-direct-memo-binding.json" with { type: "json" };
 import directNoMemo from "../../../evidence/2026-12-09/solana-devnet-direct-nomemo-binding.json" with { type: "json" };
+import heldWait from "../../../evidence/2026-12-23/solana-devnet-held-wait.json" with { type: "json" };
+import priceDeny from "../../../evidence/2026-12-23/solana-devnet-price-deny.json" with { type: "json" };
 import pqTampered from "../../../evidence/2026-12-16/solana-devnet-pq-tampered-signature.json" with { type: "json" };
 import pqOtherKey from "../../../evidence/2026-12-16/solana-devnet-pq-other-key.json" with { type: "json" };
 import pqLate from "../../../evidence/2026-12-16/solana-devnet-pq-registered-after.json" with { type: "json" };
@@ -73,6 +75,22 @@ export const STORIES: readonly Story[] = [
     text: {
       en: "Anything above $0.005 needed a person’s approval. Nothing was signed while it waited.",
       es: "Todo lo que pasara de $0.005 necesitaba que lo aprobara una persona. Mientras esperaba no se firmó nada.",
+    },
+  },
+  {
+    group: "stopped", expected: "valid", doc: heldWait,
+    title: { en: "Held first, paid later", es: "Primero en espera, después pagado" },
+    text: {
+      en: "A person approved this one after it was held. Open it and use “Did it get paid anyway?”: Solana has the payment.",
+      es: "A este lo aprobó una persona después de la espera. Ábrelo y usa “¿Se pagó de todos modos?”: Solana tiene el pago.",
+    },
+  },
+  {
+    group: "stopped", expected: "valid", doc: priceDeny,
+    title: { en: "Refused, then paid for less", es: "Rechazado, y luego pagado más barato" },
+    text: {
+      en: "One cent was too much. The seller lowered the price and half a cent was paid, with the same order. Solana shows it as a similar payment, not this one.",
+      es: "Un centavo era demasiado. El vendedor bajó el precio y se pagó medio centavo, con la misma orden. Solana lo muestra como un pago parecido, no como este.",
     },
   },
   {

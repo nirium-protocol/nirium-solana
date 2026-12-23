@@ -1,0 +1,50 @@
+// The decision and payment sides of /compare, and the words both languages must share.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { paymentState, readSide, rpcFor } from "./after.ts";
+import { AFTER_TEXT } from "./after-text.ts";
+import { DEV_TEXT } from "./dev-text.ts";
+import { EXAMPLES } from "./docs.ts";
+import { DEVNET, MAINNET, MAINNET_BROWSER_RPC, NETWORKS } from "./chain.ts";
+import type { Comparison } from "nirium-solana/ledger";
+
+const load = (n: string) => JSON.parse(readFileSync(new URL(`../../../evidence/2026-12-23/solana-devnet-${n}.json`, import.meta.url), "utf8"));
+const deny = load("price-deny"), paid = load("price-payment");
+const problem = async (text: string, side: "decision" | "payment") => ((r) => ("problem" in r ? r.problem : "ok"))(await readSide(text, side));
+
+test("each box takes its own receipt and says what is wrong with anything else", async () => {
+  assert.equal(await problem(JSON.stringify(deny), "decision"), "ok");
+  assert.equal(await problem(JSON.stringify(paid), "payment"), "ok");
+  assert.equal(await problem(JSON.stringify(paid), "decision"), "swapped");
+  assert.equal(await problem(JSON.stringify(deny), "payment"), "swapped");
+  assert.equal(await problem(" ", "payment"), "empty");
+  assert.equal(await problem("{ not json", "payment"), "unreadable");
+  assert.equal(await problem(paid.record.payment.tx, "payment"), "unreadable");
+  const { record, ...hashOnly } = deny;
+  assert.equal(await problem(JSON.stringify(hashOnly), "decision"), "hash-only");
+  assert.equal(await problem(JSON.stringify({ ...hashOnly, network: "eip155:43113" }), "decision"), "foreign");
+});
+
+test("mainnet asks a node that answers browsers, or the visitor's own; devnet never uses theirs", () => {
+  assert.equal(rpcFor(MAINNET), MAINNET_BROWSER_RPC);
+  assert.equal(rpcFor(MAINNET, "https://mine.example"), "https://mine.example");
+  assert.equal(rpcFor(DEVNET, "https://mine.example"), NETWORKS[DEVNET].rpc);
+});
+
+test("a payment nobody could read on Solana is unread; an altered one is invalid", () => {
+  const answer = (ok: boolean, read: boolean) => ({ payment: { ok }, tx: { read } }) as unknown as Comparison;
+  assert.equal(paymentState(paid, answer(true, true)), "valid");
+  assert.equal(paymentState(paid, answer(false, false)), "unread");
+  assert.equal(paymentState(paid, answer(false, true)), "invalid");
+  const altered = structuredClone(paid);
+  altered.record.payment.amount = "1";
+  assert.equal(paymentState(altered, answer(false, false)), "invalid");
+});
+
+test("both languages say the same things, and the build page only shows files the docs have", () => {
+  const shape = (v: unknown): unknown => (Array.isArray(v) ? v.map(shape) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shape(x)])) : typeof v === "string" ? (v.match(/\{\w+\}/g) ?? []).sort() : typeof v);
+  assert.deepEqual(shape(AFTER_TEXT.es), shape(AFTER_TEXT.en));
+  assert.deepEqual(shape(DEV_TEXT.es), shape(DEV_TEXT.en));
+  for (const t of [DEV_TEXT.en, DEV_TEXT.es]) for (const j of t.jobs) assert.ok(EXAMPLES.includes(j.file));
+});

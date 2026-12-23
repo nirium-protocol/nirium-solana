@@ -20,11 +20,12 @@ import type { Check } from "nirium-solana/verify";
 import { verifyDecision } from "nirium-solana/decision";
 import { links, edit, cachingFetch, withFetch, type Edit } from "@/lib/mechanism.ts";
 import { Mechanism } from "./Mechanism";
+import { After } from "./After";
 
 type Source = { cid: string; gateway: string; cidCheck: boolean | null };
 type Result =
   | { kind: "receipt"; network: string; verdict: Verdict; source: Source | null; original: Record<string, any>; doc: Record<string, any>; tx: TxView | null; edits: Edit[]; rpc: string | null }
-  | { kind: "decision"; network: string; ok: boolean; checks: Check[]; source: Source | null; doc: Record<string, any> }
+  | { kind: "decision"; network: string; ok: boolean; checks: Check[]; source: Source | null; doc: Record<string, any>; rpc?: string | null }
   | { kind: "partial"; checks: Check[]; source: Source | null; why: "too-old" | "node-down" }
   | { kind: "tx"; found: TxView[]; publicMainnet: boolean; error: RpcFailure | null }
   | { kind: "foreign"; family: "stellar" | "evm"; cid: string | null }
@@ -60,7 +61,7 @@ export function Explorer() {
     if (c.kind === "decision") {
       setBusy("checking");
       const v = await verifyDecision(c.doc);
-      return setResult({ kind: "decision", network: c.network, ok: v.ok, checks: v.checks.map((k) => ({ ...k, detail: k.detail ?? "" })), source, doc: c.doc });
+      return setResult({ kind: "decision", network: c.network, ok: v.ok, checks: v.checks.map((k) => ({ ...k, detail: k.detail ?? "" })), source, doc: c.doc, rpc: rpcUrl });
     }
     if (c.kind !== "receipt") return setResult({ kind: "invalid", reason: c.kind === "invalid" ? c.reason : "not-a-receipt" });
     setBusy("checking");
@@ -432,6 +433,7 @@ export function DecisionResult({ result }: { result: Extract<Result, { kind: "de
         {r.purpose?.note && <><dt>{t.decision.purpose}</dt><dd>{r.purpose.note}</dd></>}
         {r.purpose?.ref && <><dt>{t.decision.ref}</dt><dd>{r.purpose.ref}</dd></>}
       </dl>
+      {result.ok && result.doc.record && <After key={result.doc.content_sha256} doc={result.doc} network={result.network} rpc={result.rpc} />}
       <p className="note">{t.decision.noChain}</p>
       <CheckGroup title={t.groupReceipt} checks={result.checks} />
     </div>

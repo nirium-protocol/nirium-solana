@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { EXAMPLES, type Example } from "@/lib/docs.ts";
 import { DocsPage } from "./Docs";
+import { readExamples } from "./read";
 
 const title = "Docs · Nirium on Solana";
 const description = "Charge for an API, pay for one, stop a payment before it is signed, and keep a receipt anyone can check. Copy, paste and run on Solana devnet.";
@@ -15,9 +13,6 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title, description, images: [image] },
 };
 
-// Read once, at build time: the page is static.
 export default function Page() {
-  const dir = join(process.cwd(), "../../solana/sdk/examples/docs");
-  const code = Object.fromEntries(EXAMPLES.map((e) => [e, readFileSync(join(dir, `${e}.mjs`), "utf8").replace(/\r\n/g, "\n").trimEnd()])) as Record<Example, string>;
-  return <DocsPage code={code} />;
+  return <DocsPage code={readExamples()} />;
 }

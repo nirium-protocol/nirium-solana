@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DEVNET, MAINNET, MAINNET_BROWSER_RPC, extractSignature, readTransaction } from "./chain.ts";
 import { STORIES } from "./examples.ts";
+import { DECISION_VERSION, verifyDecision } from "nirium-solana/decision";
 import { edit } from "./mechanism.ts";
 import { throwawaySigner } from "./practice.ts";
 import { checkOffline, classify } from "./receipt.ts";
@@ -123,10 +124,11 @@ test("links: a receipt survives the trip in the # and a cut link is not read; ex
   assert.deepEqual(classify(`https://solscan.io/tx/${TX}`), { kind: "signature", signature: TX });
 });
 
-test("examples from evidence/: the wallet's signature holds in each, and an edit breaks it", () => {
+test("examples from evidence/: the wallet's signature holds in each, and an edit breaks it", async () => {
   for (const s of STORIES) {
     if (!s.doc) { assert.match(s.cid!, /^Qm/); continue; }
-    assert.equal(checkOffline(s.doc).every((c) => c.ok), true, s.title.en);
+    const decision = s.doc.version === DECISION_VERSION;
+    assert.equal(decision ? (await verifyDecision(s.doc)).ok : checkOffline(s.doc).every((c) => c.ok), true, s.title.en);
     assert.notEqual(s.doc.network, MAINNET);
     if (s.edit) assert.equal(checkOffline(edit(s.doc, s.edit)).every((c) => c.ok), false, s.title.en);
   }

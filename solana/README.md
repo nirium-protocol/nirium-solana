@@ -39,6 +39,7 @@ app. Settlement is done by PayAI, an independent x402 facilitator.
 | `nirium-solana/policy/payto-proof` | `checkPayToProof`: is this payTo one the seller publishes (draft x402 Payout Proofs, DNS and well-known file)? |
 | `nirium-solana/receipt` | `bindReceipt` and `verifyReceipt` on their own, without the Express middleware |
 | `nirium-solana/decision` | Decision receipts: `bindDecision`, `verifyDecision`, `collectDecisions` (also exported from `nirium-solana`) |
+| `nirium-solana/ledger` | In this repository, not on npm yet: `checkDecisionOnLedger`, `compareReceipts` ([ledger-check-v1](../docs/ledger-check-v1.md)) |
 | `nirium-solana/verify` | The receipt verifier as a library. No Node-only code, so it runs in Node and in the browser |
 | `nirium-solana/pq` | Post-quantum signature on receipts, devnet only: `pqKeygen`, `registerPqKey`, `attestPq` (also exported from `nirium-solana`) |
 

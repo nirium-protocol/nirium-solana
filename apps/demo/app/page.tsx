@@ -53,6 +53,12 @@ export default function Home() {
           <Link href="/sign">{h.signLink} →</Link>
         </li>
         <li className="card tile">
+          <p className="state-pill live">{h.live}</p>
+          <h3 className="tile-title">{h.compareTitle}</h3>
+          <p>{h.compareText}</p>
+          <Link href="/compare">{h.compareLink} →</Link>
+        </li>
+        <li className="card tile">
           <p className="state-pill live">{h.charging}</p>
           <h3 className="tile-title">{h.marketTitle}</h3>
           <p>{h.marketText}</p>
@@ -64,6 +70,7 @@ export default function Home() {
           <h3 className="tile-title">{h.libraryTitle}</h3>
           <p>{h.libraryText}</p>
           <pre className="cmd"><code>npm install nirium-solana</code></pre>
+          <Link href="/developers">{h.buildLink} →</Link>
           <Link href="/docs">{h.docsCta} →</Link>
           <a href="https://www.npmjs.com/package/nirium-solana" target="_blank" rel="noreferrer">npmjs.com ↗</a>
           <a href={REPO} target="_blank" rel="noreferrer">{h.repoCta} ↗</a>
