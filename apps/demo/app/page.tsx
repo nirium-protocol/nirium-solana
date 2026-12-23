@@ -55,9 +55,10 @@ export default function Home() {
           <a href="https://www.npmjs.com/package/nirium-solana" target="_blank" rel="noreferrer">npmjs.com ↗</a>
         </li>
         <li className="card tile soon">
-          <p className="state-pill">{h.soon}</p>
+          <p className="state-pill live">{h.practice}</p>
           <h3 className="tile-title">{h.payTitle}</h3>
           <p>{h.payText}</p>
+          <Link href="/try">{h.payLink} →</Link>
         </li>
       </ul>
     </main>

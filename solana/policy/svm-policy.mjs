@@ -19,10 +19,10 @@
 // Not a security boundary against code in the same process: whoever holds the base signer can
 // still call it directly.
 
-import { createHash } from "node:crypto";
 import {
   address as toAddress, getAddressEncoder, getProgramDerivedAddress, getCompiledTransactionMessageDecoder,
 } from "@solana/kit";
+import { sha256Hex as sha256hex } from "../verify-svm-core.mjs";
 
 const DEFAULT_TIMEOUT_MS = 5000;
 const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
@@ -48,7 +48,6 @@ export class X402PolicyError extends Error {
   }
 }
 
-const sha256hex = (b) => createHash("sha256").update(b).digest("hex");
 const nonempty = (v) => typeof v === "string" && v.trim().length > 0;
 const mismatch = (msg) => new X402PolicyError("CONTEXT_MISMATCH", msg);
 const readU32 = (d, o) => (d[o] | (d[o + 1] << 8) | (d[o + 2] << 16) | (d[o + 3] << 24)) >>> 0;
@@ -159,7 +158,7 @@ export function effectiveTimeoutMs(policy, maxTimeoutSeconds) {
 
 /** sha256 of {v, url, method, payloadHash}: the value an ALLOW must echo back. */
 export function computeContextHash(url, method, payloadHash) {
-  return sha256hex(Buffer.from(JSON.stringify({ v: 1, url, method, payloadHash }), "utf8"));
+  return sha256hex(new TextEncoder().encode(JSON.stringify({ v: 1, url, method, payloadHash })));
 }
 
 /**
