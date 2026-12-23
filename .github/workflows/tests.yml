@@ -24,7 +24,7 @@ jobs:
           (cd solana/market && npm ci --no-audit --no-fund)
       - name: Syntax
         run: for f in $(git ls-files "solana/*.mjs"); do node --check "$f"; done
-      - name: Receipt verifier core and conformance vectors (44 tests, no network)
+      - name: Receipt verifier core and conformance vectors, Edgenet experiment (51 tests, no network)
         working-directory: solana
         run: npm run test:verify
       - name: Pre-sign policy (38 tests, no network)

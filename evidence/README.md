@@ -158,3 +158,21 @@ TypeScript client (commit `b5b6f27`), and the receipt's ML-DSA-44 signature veri
 cd solana && npm ci
 node verify-svm-receipt.mjs ../evidence/2026-12-16/solana-devnet-pq-binding.json --require-pq
 ```
+
+## One post-quantum key for the payment and the receipt, on Edgenet, 2026-12-23
+
+`solana/experiments/edgenet/selftest.mjs`. Edgenet is Solana's public post-quantum test cluster. The
+payer has only an ML-DSA-44 key: that key paid the fee, sent 0.01 test SOL with a Memo and signed the
+receipt. It is a plain transfer, not x402, between two throwaway wallets made by the script. A team
+self-test with test tokens, not usage.
+
+| What | On Edgenet |
+|---|---|
+| Payment | `4bfbe383fc5aacd1a0ea0b21eafeb31905107582678429c49cdffe03aad47d18`, slot 102709, 3,967 bytes |
+| Cluster | genesis starts with `AE5oKD8UMTERYvmqBFaUepp6YFXUHzae` |
+| Receipt | `2026-12-23/solana-edgenet-pq-only.json`, every check passed offline and against the cluster |
+| What the cluster answered | `2026-12-23/solana-edgenet-pq-only.rpc.json`, our copy |
+
+Edgenet gets wiped, so the payment will stop being findable there. The receipt carries the signed
+transaction: both signatures can still be checked, but not that the payment landed. OpenSSL (Node 24
+`node:crypto`) accepts both signatures too.
