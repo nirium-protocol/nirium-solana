@@ -229,6 +229,8 @@ function ResultView({ result, onEdit, rechecking }: { result: Result; onEdit: (e
   if (v.status === "needs-rpc") return null;
   if (v.status === "rpc-error") return <p className="card note warn">{t.rpcError[v.failure]}</p>;
   if (v.status === "bad-input") return <p className="card note">{t.badInput} <span className="mono">{v.message}</span></p>;
+  // The second, post-quantum signature is optional: its checks only exist when the receipt carries one.
+  const pq = v.checks.filter((c) => c.name.startsWith("pq"));
   const label = v.status === "valid" ? t.valid : v.status === "invalid" ? t.invalid : t.incomplete;
   const lead = v.status === "incomplete" ? `${t.incompleteLead} ${t.rpcError[v.failure]}` : v.status === "valid" ? t.validLead : t.invalidLead;
   return (
@@ -236,6 +238,7 @@ function ResultView({ result, onEdit, rechecking }: { result: Result; onEdit: (e
       <SourceLine source={result.source} />
       <p className={`verdict ${v.status}`}><Mark ok={v.status === "valid"} /> {label} <span className="net">{NETWORKS[result.network].name}</span>{result.edits.length > 0 && <span className="net edited">{t.mech.edited}</span>}</p>
       <p>{result.edits.length ? t.mech.editedLead : lead}</p>
+      {pq.length > 0 && <p className={`source ${pq.every((c) => c.ok) ? "pass" : "warn"}`}><Mark ok={pq.every((c) => c.ok)} /> {pq.every((c) => c.ok) ? t.pqPass : t.pqFail}</p>}
       <Mechanism links={links(result.doc, result.tx, v.checks)} network={NETWORKS[result.network].name} purpose={result.doc.record?.purpose?.note ?? null}
         edits={result.edits} onEdit={onEdit} rechecking={rechecking} />
       <details className="all-checks">
@@ -311,7 +314,7 @@ export function Mark({ ok }: { ok: boolean | null }) {
   );
 }
 
-function DecisionResult({ result }: { result: Extract<Result, { kind: "decision" }> }) {
+export function DecisionResult({ result }: { result: Extract<Result, { kind: "decision" }> }) {
   const { t } = usePrefs();
   const r = result.doc.record ?? {};
   const i = r.intent ?? {};

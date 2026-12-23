@@ -367,3 +367,14 @@ main.wrap:not(.wide) .hero { margin-top: 0.5rem; }
 .foot ul { list-style: none; padding: 0; margin: 1.25rem 0 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; }
 .foot a { color: #fff; display: inline-block; min-height: 32px; }
 @media (prefers-reduced-motion: reduce) { .js .rise { opacity: 1; translate: none; } html { scroll-behavior: auto; } .ribbon-run { flex-wrap: wrap; width: auto; } .ribbon span + span { display: none; } }
+
+/* The practice page (/try) */
+.picks { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin-bottom: 1.25rem; }
+.pick { border: 0; padding: 0; margin: 0; min-width: 0; }
+.pick > div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.pick .choice[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.pick .choice { flex: 1 1 0; width: auto; padding: 0 0.5rem; }
+.result h2.try-head { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; text-transform: none; color: var(--text); margin: 0 0 0.4rem; }
+.result .try-lead { margin: 0; }
+.result.try-result { scroll-margin-top: 8.5rem; }
+.try-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1rem 0 1.5rem; }

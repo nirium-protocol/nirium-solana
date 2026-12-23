@@ -46,6 +46,7 @@ They are labeled `selftest` and are not usage. Nothing here has had an external 
 | [`solana/policy/`](solana/policy/README.md) | Pre-sign policy: the transaction is decoded and checked, then your policy decides; a refused payment is never signed |
 | [`solana/market/`](solana/market/README.md) | x402 market: Solana network conditions (priority fees, throughput, slot time) for $0.01 per query |
 | [`solana/devnet-demo/`](solana/devnet-demo/README.md) | Reference x402 `exact` payment with PayAI as facilitator, then the receipt |
+| [`apps/demo/`](apps/demo) | The site at [nirium.xyz/solana](https://nirium.xyz/solana): the receipt explorer, and a practice page where you set a limit and see a payment refused before it is signed (no wallet, nothing is sent) |
 | [`scripts/`](scripts) | Devnet key setup and the payTo token account |
 | [`evidence/`](evidence/README.md) | The team's test payments, each with its receipt and explorer link |
 
