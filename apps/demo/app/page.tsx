@@ -24,7 +24,7 @@ export default function Home() {
         </div>
         <div className="ctas">
           <Link className="btn" href="/explorer">{h.verifyCta} <span aria-hidden="true">→</span></Link>
-          <a className="btn ghost" href={REPO} target="_blank" rel="noreferrer">{h.repoCta}</a>
+          <Link className="btn ghost" href="/try">{h.payTitle}</Link>
         </div>
         </div>
         <HeroArt chain="Solana" receipt={lang === "es" ? "RECIBO" : "RECEIPT"} />
@@ -34,6 +34,12 @@ export default function Home() {
 
       <h2 className="label">{h.existsTitle}</h2>
       <ul className="tiles">
+        <li className="card tile">
+          <p className="state-pill live">{h.practice}</p>
+          <h3 className="tile-title">{h.payTitle}</h3>
+          <p>{h.payText}</p>
+          <Link href="/try">{h.payLink} →</Link>
+        </li>
         <li className="card tile">
           <p className="state-pill live">{h.live}</p>
           <h3 className="tile-title">{h.verifyTitle}</h3>
@@ -53,12 +59,7 @@ export default function Home() {
           <p>{h.libraryText}</p>
           <pre className="cmd"><code>npm install nirium-solana</code></pre>
           <a href="https://www.npmjs.com/package/nirium-solana" target="_blank" rel="noreferrer">npmjs.com ↗</a>
-        </li>
-        <li className="card tile soon">
-          <p className="state-pill live">{h.practice}</p>
-          <h3 className="tile-title">{h.payTitle}</h3>
-          <p>{h.payText}</p>
-          <Link href="/try">{h.payLink} →</Link>
+          <a href={REPO} target="_blank" rel="noreferrer">{h.repoCta} ↗</a>
         </li>
       </ul>
     </main>
