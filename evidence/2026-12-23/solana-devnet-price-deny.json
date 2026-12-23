@@ -1,0 +1,40 @@
+{
+  "version": "nirium-decision-v1",
+  "content_sha256": "d689545afc87acdbe89647073a8507089a33895cfab1bcf737a2864512a0d757",
+  "record": {
+    "decision": {
+      "code": "AMOUNT_OVER_LIMIT",
+      "outcome": "DENY",
+      "policyVersion": "rules-v1",
+      "reason": "amount 10000 above limit 5000"
+    },
+    "intent": {
+      "amount": "10000",
+      "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+      "attempt": "da3675adefc511aa61f0328ddd973eb11f2942d1508fd8a57d6760de6299aef3",
+      "contextHash": "4d088ebd321444d2ace2d9fbfbfa913e8932618a662fb00e2c1dabdddb0a6613",
+      "decimals": 6,
+      "from": "Agz2K6geFEgXPGrbitCA5g4fJVd7jdD3VkbPe7iDz7tz",
+      "method": "GET",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "nonce": "selftest-2026-12-23-sol-ledger-02-price",
+      "payloadHash": "d023b94fb8405fc01f282ee40712957af4bea74123f079e064669b071f81ec7f",
+      "resource": "http://localhost:4021/report",
+      "to": "4xdH6PvKDqntiHqFea5x6XQpJ4wtgrK5qS42nu7KQZt"
+    },
+    "labels": [
+      "selftest"
+    ],
+    "purpose": {
+      "note": "Report for the team: refused, $0.01 is above the $0.005 limit",
+      "ref": "selftest-2026-12-23-sol-ledger-02-price"
+    }
+  },
+  "agent": {
+    "alg": "ed25519-solana",
+    "key": "Agz2K6geFEgXPGrbitCA5g4fJVd7jdD3VkbPe7iDz7tz",
+    "signature": "02//PhjljpcnaitgkyhPJPmwlCC+ScBhXY3Wd+esr8uxqfeMSDlHspqxQqFVoyUa7zaSyEkX36ThaVUWRSIuDw==",
+    "statement": "nirium-audit-v1:d689545afc87acdbe89647073a8507089a33895cfab1bcf737a2864512a0d757"
+  },
+  "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+}

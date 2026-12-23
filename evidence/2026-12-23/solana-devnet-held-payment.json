@@ -1,0 +1,40 @@
+{
+  "version": "nirium-payment-binding-v1",
+  "content_sha256": "d74eeb87a8bcb9561ebc417b15ca09f428c65cd17d623353da26a4c79c602017",
+  "record": {
+    "labels": [
+      "selftest"
+    ],
+    "payment": {
+      "amount": "10000",
+      "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+      "attempt": "d592fb8f2cd0beab1954f2c3bc3a58d3faef112b4fae0076c4f2304415bbe222",
+      "decimals": 6,
+      "from": "Agz2K6geFEgXPGrbitCA5g4fJVd7jdD3VkbPe7iDz7tz",
+      "locator": {
+        "index": 2,
+        "kind": "svm-top-level-ix",
+        "txVersion": 0
+      },
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "to": "4xdH6PvKDqntiHqFea5x6XQpJ4wtgrK5qS42nu7KQZt",
+      "tx": "2TBtsjWvMtF8gyUqXemjtTyr7vqhUfF4mai9NuQcfUKvxoUS6vQE78YaHV3oUg2ireomHqyhL8q7f9JqpZvDThcB",
+      "x402": {
+        "nonce": "selftest-2026-12-23-sol-ledger-02-held",
+        "resource": "http://localhost:4021/report",
+        "scheme": "exact"
+      }
+    },
+    "purpose": {
+      "note": "Report for the team: approved by a person, then paid",
+      "ref": "selftest-2026-12-23-sol-ledger-02-held"
+    }
+  },
+  "agent": {
+    "alg": "ed25519-solana",
+    "key": "Agz2K6geFEgXPGrbitCA5g4fJVd7jdD3VkbPe7iDz7tz",
+    "signature": "JfsprhGpNAM5S+amcXBObeZBA8Sdl9Kp4d6Z+tGBy9XK8mD6Y/r1yd7gFQCkWCF7r5F4IR4nlMRrH4VyiJ+DBw==",
+    "statement": "nirium-audit-v1:d74eeb87a8bcb9561ebc417b15ca09f428c65cd17d623353da26a4c79c602017"
+  },
+  "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+}

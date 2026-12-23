@@ -30,6 +30,7 @@
     "./policy/payto-proof": "./policy/payto-proof.mjs",
     "./receipt": "./sdk/receipt.mjs",
     "./decision": "./sdk/decision.mjs",
+    "./ledger": "./sdk/ledger.mjs",
     "./verify": "./verify-svm-core.mjs",
     "./pq": "./sdk/pq.mjs",
     "./package.json": "./package.json"

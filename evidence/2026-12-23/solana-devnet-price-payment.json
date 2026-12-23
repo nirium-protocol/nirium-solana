@@ -1,0 +1,40 @@
+{
+  "version": "nirium-payment-binding-v1",
+  "content_sha256": "458aeaf965a44d531e3411c4b9ab536f1a0dfa98debee139b2e2625e862348c1",
+  "record": {
+    "labels": [
+      "selftest"
+    ],
+    "payment": {
+      "amount": "5000",
+      "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+      "attempt": "2007930121ce4711345e07fbdae336ab172177003ee0aa1ac71429644a6f1c7b",
+      "decimals": 6,
+      "from": "Agz2K6geFEgXPGrbitCA5g4fJVd7jdD3VkbPe7iDz7tz",
+      "locator": {
+        "index": 2,
+        "kind": "svm-top-level-ix",
+        "txVersion": 0
+      },
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "to": "4xdH6PvKDqntiHqFea5x6XQpJ4wtgrK5qS42nu7KQZt",
+      "tx": "2nCPHpyNLyv3trtrZAxP3KcQnQb8ASqQAacMUL4b7ZgsZbH68Hdz5QeCodFGjqas8xhkbCNCkUU4t51qp1k7zaSC",
+      "x402": {
+        "nonce": "selftest-2026-12-23-sol-ledger-02-price",
+        "resource": "http://localhost:4021/report",
+        "scheme": "exact"
+      }
+    },
+    "purpose": {
+      "note": "Report for the team: the seller lowered the price to $0.005",
+      "ref": "selftest-2026-12-23-sol-ledger-02-price"
+    }
+  },
+  "agent": {
+    "alg": "ed25519-solana",
+    "key": "Agz2K6geFEgXPGrbitCA5g4fJVd7jdD3VkbPe7iDz7tz",
+    "signature": "S9zee8pghGMl3DuJ0dbiYY7HQvY6DL95AEZdVfUeGQlVX36BcARJGoG5GmW9mP3UTttrTTrtbe8Pd2sxHl5zAA==",
+    "statement": "nirium-audit-v1:458aeaf965a44d531e3411c4b9ab536f1a0dfa98debee139b2e2625e862348c1"
+  },
+  "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
+}

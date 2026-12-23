@@ -58,13 +58,13 @@ import { PQ_REGISTRY, checkPqRegistration, verifyPqSignature } from "./verify-sv
 export const VERSION = "nirium-payment-binding-v1";
 export const STATEMENT_PREFIX = "nirium-audit-v1:";
 
-const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
-const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+export const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+export const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 const ATA_PROGRAM = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
-const MEMO_PROGRAM = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
+export const MEMO_PROGRAM = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 
 // Same mints as DEFAULT_ASSETS in @x402/svm 2.32.0.
-const NETWORKS = {
+export const NETWORKS = {
   "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp": {
     rpc: "https://api.mainnet-beta.solana.com",
     usdc: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
@@ -316,7 +316,7 @@ export function ed25519Valid(keyBase58, message, signatureBase64) {
   return ed25519.verify(sig, utf8ToBytes(message), raw, { zip215: false });
 }
 
-async function rpcCall(url, method, params) {
+export async function rpcCall(url, method, params) {
   let res;
   // Public RPCs rate-limit (HTTP 429). Retry a few times so a transport problem
   // is not reported as an invalid binding; if it persists, the detail says "RPC error".
@@ -339,7 +339,7 @@ async function rpcCall(url, method, params) {
   return body.result;
 }
 
-const getTx = (url, sig, commitment) => rpcCall(url, "getTransaction", [sig, {
+export const getTx = (url, sig, commitment) => rpcCall(url, "getTransaction", [sig, {
   commitment, maxSupportedTransactionVersion: 1, encoding: "jsonParsed",
 }]);
 

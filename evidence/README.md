@@ -176,3 +176,21 @@ self-test with test tokens, not usage.
 Edgenet gets wiped, so the payment will stop being findable there. The receipt carries the signed
 transaction: both signatures can still be checked, but not that the payment landed. OpenSSL (Node 24
 `node:crypto`) accepts both signatures too.
+
+## A decision and what happened after it, on devnet, 2026-12-23
+
+`solana/sdk/examples/ledger-selftest.mjs`. Two payments, each with the decision that came before it.
+Team self-tests with test tokens between two wallets of the team, not usage.
+
+| Files (`2026-12-23/solana-devnet-…`) | What happened | What the checks answer |
+|---|---|---|
+| `held-wait.json`, `held-allowed.json`, `held-payment.json` | $0.01 held for a person, then approved and paid with the same reference | the held payment is `observed`; `same_attempt`, nothing differs |
+| `price-deny.json`, `price-payment.json` | $0.01 refused; the seller lowered the price and $0.005 was paid with the same reference | the refused payment is `not_observed`; `same_reference`, only the amount differs |
+
+A first run stopped halfway and left one more payment with the reference
+`selftest-2026-12-23-sol-ledger-held`; it has no receipt here.
+
+```bash
+cd solana && npm ci
+node verify-svm-receipt.mjs ../evidence/2026-12-23/solana-devnet-price-deny.json --ledger --compare ../evidence/2026-12-23/solana-devnet-price-payment.json
+```
