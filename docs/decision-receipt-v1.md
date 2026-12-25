@@ -75,7 +75,7 @@ To keep the content private, the document has no `record`:
 ```
 
 Anyone holding the record can later show it matches `content_sha256`; anyone else only sees that
-the payer signed something at that time.
+the payer signed something.
 
 ## What a verifier checks
 
@@ -106,4 +106,5 @@ Inside `record`, covered by `content_sha256`, checked when present
 
 That the policy was configured sensibly, that the payer's software really ran it, or that nothing
 else signed with the same key. It proves that the holder of the payer's key declared this decision,
-for this exact payment, and when it was anchored.
+for this exact payment. The signature has no date of its own: a time shown next to an anchored copy is
+the clock of the node that anchored it.

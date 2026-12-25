@@ -39,7 +39,7 @@ app. Settlement is done by PayAI, an independent x402 facilitator.
 | `nirium-solana/policy/payto-proof` | `checkPayToProof`: is this payTo one the seller publishes (draft x402 Payout Proofs, DNS and well-known file)? |
 | `nirium-solana/receipt` | `bindReceipt` and `verifyReceipt` on their own, without the Express middleware |
 | `nirium-solana/decision` | Decision receipts: `bindDecision`, `verifyDecision`, `collectDecisions` (also exported from `nirium-solana`) |
-| `nirium-solana/ledger` | In this repository, not on npm yet: `checkDecisionOnLedger`, `compareReceipts` ([ledger-check-v1](../docs/ledger-check-v1.md)) |
+| `nirium-solana/ledger` | From 0.6.0: `checkDecisionOnLedger` (did a refused payment settle anyway?) and `compareReceipts` (what was decided next to what was paid). Also exported from `nirium-solana`. See [ledger check v1](https://github.com/nirium-protocol/nirium-solana/blob/main/docs/ledger-check-v1.md) |
 | `nirium-solana/verify` | The receipt verifier as a library. No Node-only code, so it runs in Node and in the browser |
 | `nirium-solana/pq` | Post-quantum signature on receipts, devnet only: `pqKeygen`, `registerPqKey`, `attestPq` (also exported from `nirium-solana`) |
 
@@ -47,6 +47,9 @@ Check a receipt from the command line:
 
 ```bash
 npx -p nirium-solana nirium-verify-svm receipt.json
+# a real one to try: our own test transfer on Solana mainnet
+curl -sO https://raw.githubusercontent.com/nirium-protocol/nirium-solana/main/evidence/2026-12-10/solana-mainnet-direct-memo-binding.json
+npx -p nirium-solana nirium-verify-svm solana-mainnet-direct-memo-binding.json
 # with what you received: the seller's receipt and the response body
 npx -p nirium-solana nirium-verify-svm receipt.json --seller-receipt seller.json --response-body body.bin
 ```

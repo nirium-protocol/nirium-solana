@@ -1,7 +1,7 @@
 # nirium-solana
 
-Nirium on Solana: pay and charge with x402, refuse payments before they are signed, and prove
-what a payment was for.
+Nirium on Solana: pay and charge with x402, refuse payments before they are signed, and keep a
+payer-signed record of what each payment was for.
 
 ```js
 import { x402Serve, createX402Fetch, settlementOf, bindReceipt, verifyReceipt, createRulesPolicy, DEVNET } from "nirium-solana";
@@ -13,7 +13,7 @@ app.use(x402Serve({ payTo: "<wallet>", network: DEVNET, routes: { "GET /data": "
 const pay = createX402Fetch({ signer, network: DEVNET, maxAmountPerPayment: "10000", policy: createRulesPolicy({ maxAmount: "10000" }) });
 const res = await pay("https://seller.example/data", { headers: { "X-Nirium-Ref": "order-42" } });
 
-// Prove what it was for: a payer-signed receipt bound to the exact SPL transfer
+// Record what it was for: a payer-signed receipt bound to the exact SPL transfer
 const receipt = await bindReceipt({ tx: settlementOf(res).transaction, network: DEVNET, ref: "order-42", signer });
 const { ok } = await verifyReceipt(receipt);
 ```
@@ -35,7 +35,7 @@ does not prove delivery. Format: `../../docs/payment-binding-v1.md`.
 ## Tests
 
 ```bash
-cd .. && npm ci && npm run test:sdk   # 22 tests
+cd .. && npm ci && npm run test:sdk   # one test reads the public devnet RPC
 ```
 
 The pay/charge loop runs offline: a fake RPC answers the mint, the payTo's token account and the

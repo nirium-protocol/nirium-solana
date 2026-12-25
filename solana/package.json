@@ -9,7 +9,7 @@
     "url": "git+https://github.com/nirium-protocol/nirium-solana.git",
     "directory": "solana"
   },
-  "homepage": "https://github.com/nirium-protocol/nirium-solana#readme",
+  "homepage": "https://nirium.xyz/solana",
   "bugs": {
     "url": "https://github.com/nirium-protocol/nirium-solana/issues"
   },

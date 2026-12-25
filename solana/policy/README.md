@@ -52,7 +52,7 @@ engine is not consulted:
 ## Tests
 
 ```bash
-cd .. && npm ci && npm run test:policy   # 38 tests, no network
+cd .. && npm ci && npm run test:policy   # no network
 ```
 
 A local fake RPC answers only the mint account and the blockhash comes in `extra`, so the real

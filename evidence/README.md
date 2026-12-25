@@ -56,7 +56,7 @@ on-chain as the Memo and a payer-signed receipt.
 |---|---|---|---|---|---|---|
 | 2026-11-27 | Solana devnet | [`3H338d41…Puv2`](https://explorer.solana.com/tx/3H338d41hPn5zTRc8N8G8H84QJiXGCpUFEWizZSCaZ8jyuXAqnZ2XjNZjrdGuBDaqT23S35LqqiBz28TPAMyPuv2?cluster=devnet) | top-level ix 2, tx v0, Memo = `selftest-2026-11-26-sol-market-01` | 0.01 USDC | `2026-11-26/solana-devnet-market-binding.json` | VALID, payer-signed (27 checks) |
 
-Team self-test with test tokens. The market is devnet-only; on mainnet each sale would be income.
+Team self-test with test tokens. The market was devnet-only at the time; it moved to mainnet later (next section).
 
 ## x402 market on Fly (testnet, then mainnet)
 
@@ -96,7 +96,7 @@ fails.
 
 ```bash
 npm i nirium-solana@0.3.0
-node --input-type=module -e "import { verifyDecision } from 'nirium-solana/decision'; const doc = await (await fetch('https://gateway.pinata.cloud/ipfs/QmT4qw5QpF2ffB2o1BQcpbGQDG8gRuu7bzDJqFhPU1VUkb')).json(); console.log((await verifyDecision(doc)).ok)"
+node --input-type=module -e "import { verifyDecision } from 'nirium-solana/decision'; const doc = await (await fetch('https://nirium.myfilebase.com/ipfs/QmT4qw5QpF2ffB2o1BQcpbGQDG8gRuu7bzDJqFhPU1VUkb')).json(); console.log((await verifyDecision(doc)).ok)"
 ```
 
 ## Direct transfers (no x402) on devnet, 2026-12-09
