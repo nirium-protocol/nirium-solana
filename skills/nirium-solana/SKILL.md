@@ -134,7 +134,8 @@ npx -y -p nirium-solana nirium-verify-svm receipt.json
 ```
 
 It prints one line per check and `RESULT: VALID` or `RESULT: INVALID`. It exits `0` when valid, `1`
-when a check fails and `2` on bad input, so it works in CI. This command checks payment receipts. For a refusal, use `verifyDecision()` as above.
+when a check fails, `2` on bad input and `3` (`RESULT: NOT CHECKED`) when the chain could not be read,
+so it works in CI. This command checks payment receipts. For a refusal, use `verifyDecision()` as above.
 
 In a browser: [nirium.xyz/solana/explorer](https://nirium.xyz/solana/explorer).
 

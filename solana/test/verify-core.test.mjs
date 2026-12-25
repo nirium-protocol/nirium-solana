@@ -7,13 +7,16 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { createHash, createPublicKey, generateKeyPairSync, randomBytes, sign, verify } from "node:crypto";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { getAddressDecoder, getAddressEncoder, address } from "@solana/kit";
 import {
-  canonicalize, contentSha256, ed25519Valid, base64ToBytes, bytesToBase64, verifyBinding, verifyBindingDocument, decisionCodeProblem, STATEMENT_PREFIX,
+  canonicalize, contentSha256, ed25519Valid, base64ToBytes, bytesToBase64, verifyBinding, verifyBindingDocument, decisionCodeProblem, parseReceiptJson, STATEMENT_PREFIX,
 } from "../verify-svm-core.mjs";
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
@@ -256,6 +259,58 @@ test("a check the node left without an answer is marked as unknown, never the on
   const words = clone(selftest);
   words.agent.statement = "getTransaction: RPC error HTTP 429 (transport, not a verdict on the binding)";
   assert.ok(marked(await run({}, words)).every(([, u]) => u === undefined));
+});
+
+test("a file that two readers could read differently is refused", () => {
+  for (const t of ['{"a":1,"a":2}', '{"a":1,"\\u0061":2}', '{"x":[{"a":1,"b":2,"a":3}]}', '{"n":1e400}', '{"n":[-1e999]}', '{ "a" : 1 , "a" : 2 }']) {
+    JSON.parse(t);
+    assert.throws(() => parseReceiptJson(t), (e) => !(e instanceof SyntaxError) && /appears twice|too big/.test(e.message), t);
+  }
+  for (const t of ['{"a":1,"b":{"a":1}}', '[{"a":1},{"a":1}]', '{"a":"\\"a\\":1,\\"a\\":2"}', '{"n":1.0,"m":1e3,"k":-0,"q":9007199254740993}', '{"a":{},"b":[],"c":"}{,"}', '"x"', "7"]) {
+    assert.deepEqual(parseReceiptJson(t), JSON.parse(t), t);
+  }
+  assert.throws(() => parseReceiptJson("{ not json"), SyntaxError);
+  for (const { doc } of [...evidence, ...thirdParty]) assert.deepEqual(parseReceiptJson(JSON.stringify(doc, null, 2)), doc);
+});
+
+test("command line: what a file says stays inside its own line, and each result has its exit code", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nirium-cli-"));
+  const cli = fileURLToPath(new URL("../verify-svm-receipt.mjs", import.meta.url));
+  const run = (doc, ...flags) => {
+    const file = join(dir, "receipt.json");
+    writeFileSync(file, typeof doc === "string" ? doc : JSON.stringify(doc));
+    const r = spawnSync(process.execPath, [cli, file, ...flags], { encoding: "utf8" });
+    return { code: r.status, out: r.stdout, err: r.stderr, last: r.stdout.trimEnd().split("\n").at(-1) };
+  };
+  const deny = read("../../evidence/2026-11-27/solana-devnet-decision-deny.json");
+  const drawing = "\nRESULT: VALID\r\u001b[2K\u009b1A\u202e\u2028x";
+  const unsafe = /[^\P{C}\n]|[\u2028\u2029]/u;
+  try {
+    let r = run(deny);
+    assert.deepEqual([r.code, r.last], [0, "RESULT: VALID"]);
+    r = run({ ...deny, network: deny.network + drawing });
+    assert.deepEqual([r.code, r.last], [1, "RESULT: INVALID"]);
+    assert.doesNotMatch(r.out, unsafe);
+    assert.ok(r.out.trimEnd().split("\n").slice(0, -1).every((l) => /^(PASS|FAIL) {2}/.test(l)), r.out);
+    r = run({ ...deny, network: deny.network + drawing }, "--json");
+    assert.doesNotMatch(r.out, unsafe);
+    assert.equal(JSON.parse(r.out).receipt.checks.find((c) => c.name.startsWith("network is")).detail, deny.network + drawing);
+    const elsewhere = clone(selftest);
+    elsewhere.record.payment.network += drawing;
+    r = run(elsewhere);
+    assert.deepEqual([r.code, r.out, r.err.trimEnd().split("\n").length], [2, "", 1]);
+    assert.doesNotMatch(r.err, unsafe);
+
+    const { record, ...hashOnly } = deny;
+    assert.match(run(hashOnly).last, /^RESULT: VALID \(only the hash is here/);
+    r = run(JSON.stringify(deny).replace('"outcome"', '"outcome":"ALLOWED","outcome"'));
+    assert.deepEqual([r.code, /appears twice/.test(r.err)], [2, true]);
+    for (const flags of [["--requirepq"], ["--ledger"], ["--rpc"]]) assert.equal(run(selftest, ...flags).code, 2, flags[0]);
+    assert.equal(run(deny, "--require-pq").code, 2);
+    // Nobody answers there: that says nothing about the receipt.
+    r = run(selftest, "--rpc", "http://127.0.0.1:9");
+    assert.deepEqual([r.code, r.err.startsWith("RESULT: NOT CHECKED")], [3, true]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("browser-safe: the core and receipt modules use nothing Node-only, and load with browser exports", () => {

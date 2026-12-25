@@ -118,6 +118,32 @@ export function contentSha256(record) {
 
 export const sha256Hex = (bytes) => bytesToHex(sha256(bytes));
 
+/**
+ * JSON.parse for a receipt somebody else wrote. JSON.parse keeps the last of two equal keys and turns a
+ * number it cannot hold into Infinity, so a person reading the file would see something other than what
+ * was signed. I-JSON (RFC 7493), which JCS builds on, forbids both: they throw an Error here, while a
+ * text that is not JSON throws JSON.parse's own SyntaxError.
+ */
+export function parseReceiptJson(text) {
+  const value = JSON.parse(text);
+  const open = []; // the keys seen in each open object, null for an open array
+  let expectKey = false;
+  for (const [t] of String(text).matchAll(/"[^"\\]*(?:\\.[^"\\]*)*"|-?\d[\d.eE+-]*|[{}[\],:]/g)) {
+    if (t === "{") { open.push(new Set()); expectKey = true; }
+    else if (t === "[") { open.push(null); expectKey = false; }
+    else if (t === "}" || t === "]") { open.pop(); expectKey = false; }
+    else if (t === ",") expectKey = !!open.at(-1);
+    else if (t === ":") expectKey = false;
+    else if (t[0] === '"') {
+      if (!expectKey) continue;
+      const key = JSON.parse(t), keys = open.at(-1);
+      if (keys.has(key)) throw new Error(`the key ${JSON.stringify(key)} appears twice in the same object`);
+      keys.add(key);
+    } else if (!Number.isFinite(Number(t))) throw new Error(`the number ${t.slice(0, 40)} is too big to be read`);
+  }
+  return value;
+}
+
 // ---- Receipt extensions (docs/receipt-extensions-v1.md) ----------------------------------------
 // Optional fields inside `record`, the same on every chain. Each one present is checked; a
 // malformed one makes the receipt INVALID. None changes the version string.
