@@ -124,6 +124,10 @@ test("hash-only receipts keep the content private and still verify; the held rec
   assert.equal((await verifyDecision(doc, { record })).ok, true);
   const other = { ...record, decision: { ...record.decision, outcome: "ALLOWED" } };
   assert.equal((await verifyDecision(doc, { record: other })).ok, false);
+  // Hash-only is a document without a record, not one whose record is empty.
+  for (const empty of ["", null, 0, false, [], {}, "text"]) {
+    for (const v of [await verifyDecision({ ...doc, record: empty }), await verifyDecision({ ...doc, record: empty }, { record })]) assert.equal(v.ok, false, JSON.stringify(empty));
+  }
 });
 
 test("an edited decision, an altered signature or a key that is not the payer fail", async () => {
