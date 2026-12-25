@@ -6,8 +6,8 @@ import { compareReceipts, type Comparison } from "nirium-solana/ledger";
 import { usePrefs } from "../Prefs";
 import { Mark, Steps, Ticks } from "../explorer/Explorer";
 import { AFTER_TEXT } from "@/lib/after-text.ts";
-import { paymentState, readSide, rpcFor, type ReadProblem, type Side } from "@/lib/after.ts";
-import { explorerTxUrl, formatUnits, NETWORKS } from "@/lib/chain.ts";
+import { headline, paymentState, readSide, rpcFor, type ReadProblem, type Side } from "@/lib/after.ts";
+import { asText, explorerTxUrl, formatToken, NETWORKS } from "@/lib/chain.ts";
 import { fromFragment } from "@/lib/sign.ts";
 import allowed from "../../../../evidence/2026-12-23/solana-devnet-held-allowed.json" with { type: "json" };
 import paid from "../../../../evidence/2026-12-23/solana-devnet-held-payment.json" with { type: "json" };
@@ -16,7 +16,7 @@ import cheaper from "../../../../evidence/2026-12-23/solana-devnet-price-payment
 
 const EXAMPLES = [[allowed, paid], [refused, cheaper], [refused, paid]] as const;
 const SIDES = ["decision", "payment"] as const;
-type Shown = { result: Comparison; decision: Record<string, any>; payment: Record<string, any> };
+type Shown = { result: Comparison; payment: Record<string, any> };
 
 const short = (s: string) => (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s) ? `${s.slice(0, 6)}…${s.slice(-6)}` : s);
 
@@ -47,7 +47,7 @@ export function Compare() {
       const [d, p] = await Promise.all(SIDES.map((s) => readSide(input[s], s)));
       if ("problem" in d || "problem" in p) return setProblem({ decision: "problem" in d ? d.problem : undefined, payment: "problem" in p ? p.problem : undefined });
       const result = await compareReceipts(d.doc, p.doc, { rpc: rpcFor(p.doc.record.payment.network) });
-      setShown({ result, decision: d.doc, payment: p.doc });
+      setShown({ result, payment: p.doc });
       resultRef.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
     } catch { setFailed(true); } finally { setBusy(false); }
   }
@@ -105,30 +105,35 @@ export function Compare() {
   );
 }
 
-function Table({ result: r, decision, payment }: Shown) {
+function Table({ result: r, payment }: Shown) {
   const { lang } = usePrefs();
   const w = AFTER_TEXT[lang].compare;
   const state = paymentState(payment, r);
-  const sound = r.decision.ok && state !== "invalid";
-  // Both receipts can claim the same attempt while the transfer on chain says something else.
-  const contradicted = r.relation === "same_attempt" && r.differs.length > 0;
+  const head = headline(r, state);
   const list = r.differs.map((f) => w.fields[f].toLowerCase()).join(", ");
-  const said = w.said[r.outcome ?? ""] ?? w.said.other.replace("{outcome}", String(r.outcome));
-  const show = (field: string, value: string | null) => {
-    if (value === null) return w.notStated;
-    if (field === "amount") return `${formatUnits(value, decision.record.intent.decimals)} USDC`;
+  const outcome = asText(r.outcome);
+  const said = Object.hasOwn(w.said, outcome) ? w.said[outcome] : w.said.other.replace("{outcome}", outcome);
+  const coin = r.rows.find((x) => x.field === "asset")!;
+  // A receipt that does not check out can carry anything here, so every value is shown as text.
+  const show = (field: string, raw: string | null, asset: string | null) => {
+    if (raw === null) return w.notStated;
+    const value = asText(raw);
+    if (field === "amount") return formatToken(value, asset, r.rows[0].authorized);
     if (field === "network") return NETWORKS[value]?.name ?? value;
     if (field === "asset") return value === NETWORKS[r.rows[0].authorized]?.usdc ? "USDC" : short(value);
     return short(value);
   };
-  const tone = !sound || contradicted ? "invalid" : r.relation === "same_attempt" && state === "valid" ? "valid" : "incomplete";
-  // Only a payment read on Solana, with every term equal, can be called this exact payment.
-  const noAndPaid = r.relation === "same_attempt" && r.outcome === "DENY" && !contradicted && state === "valid";
+  const words = {
+    "decision-bad": [w.decisionState.false, ""], "payment-bad": [w.paymentState.invalid, ""],
+    changed: [w.changedHead, w.text.same_reference], unread: [w.unreadHead, w.unreadText],
+    same_attempt: [w.head.same_attempt, w.text.same_attempt], same_reference: [w.head.same_reference, w.text.same_reference], unrelated: [w.head.unrelated, w.text.unrelated],
+  }[head];
+  const tone = head === "same_attempt" ? "valid" : head === "unread" || head === "same_reference" || head === "unrelated" ? "incomplete" : "invalid";
   return (
     <div>
-      <p className={`verdict ${tone}`}><Mark ok={tone === "valid" ? true : tone === "invalid" ? false : null} /> {contradicted ? w.changedHead : r.relation === "same_attempt" && state !== "valid" ? w.unreadHead : w.head[r.relation]}</p>
-      <p>{contradicted ? w.text.same_reference.replace("{fields}", list) : r.relation === "same_attempt" && state !== "valid" ? w.unreadText : w.text[r.relation].replace("{fields}", list)}</p>
-      {r.relation !== "unrelated" && <p>{noAndPaid ? w.noAndPaid : said} {(r.differs.length > 0) && w.noJudge}</p>}
+      <p className={`verdict ${tone}`}><Mark ok={tone === "valid" ? true : tone === "invalid" ? false : null} /> {words[0]}</p>
+      {words[1] && <p>{words[1].replace("{fields}", list)}</p>}
+      {r.decision.ok && r.relation !== "unrelated" && <p>{head === "same_attempt" && outcome === "DENY" ? w.noAndPaid : said} {(r.differs.length > 0) && w.noJudge}</p>}
       <ul className="states">
         <li className={r.decision.ok ? "pass" : "fail"}><Mark ok={r.decision.ok} /> {w.decisionState[r.decision.ok ? "true" : "false"]}</li>
         <li className={state === "valid" ? "pass" : state === "invalid" ? "fail" : "warn"}><Mark ok={state === "valid" ? true : state === "invalid" ? false : null} /> {w.paymentState[state]}</li>
@@ -140,9 +145,9 @@ function Table({ result: r, decision, payment }: Shown) {
             {r.rows.map((row) => (
               <tr key={row.field} className={row.equal === false ? "diff" : undefined}>
                 <th scope="row">{w.fields[row.field]}</th>
-                <td data-side={w.columns.authorized} title={row.authorized}>{show(row.field, row.authorized)}</td>
-                <td data-side={r.tx.read ? w.columns.paid : w.columns.paidUnread} title={row.chain ?? row.receipt ?? ""}>
-                  {show(row.field, row.chain ?? row.receipt)}
+                <td data-side={w.columns.authorized} title={asText(row.authorized)}>{show(row.field, row.authorized, coin.authorized)}</td>
+                <td data-side={r.tx.read ? w.columns.paid : w.columns.paidUnread} title={asText(row.chain ?? row.receipt)}>
+                  {show(row.field, row.chain ?? row.receipt, coin.chain ?? coin.receipt)}
                   {row.equal !== null && <span className={row.equal ? "pass" : "fail"}><Mark ok={row.equal} /> {row.equal ? w.same : w.different}</span>}
                   {row.field === "resource" && row.receipt !== null && r.tx.read && <span className="hint">{w.offChain}</span>}
                 </td>

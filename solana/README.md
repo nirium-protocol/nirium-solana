@@ -51,7 +51,8 @@ npx -p nirium-solana nirium-verify-svm receipt.json
 npx -p nirium-solana nirium-verify-svm receipt.json --seller-receipt seller.json --response-body body.bin
 ```
 
-Exit code 0 means valid, 1 means a check failed, 2 means bad input.
+Exit code 0 means valid, 1 means a check failed, 2 means bad input, 3 means that nothing failed but the
+chain could not be read in full, so this is not an answer.
 
 ## What a receipt can carry
 

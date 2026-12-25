@@ -6,7 +6,7 @@
 
 import {
   canonicalize, contentSha256, ed25519Valid, bytesToBase64, STATEMENT_PREFIX,
-  attemptOf, decisionCodeProblem, decisionExtensionChecks, DECISION_CODES,
+  attemptOf, decisionCodeProblem, decisionExtensionChecks, intentProblem, DECISION_CODES,
 } from "../verify-svm-core.mjs";
 
 export { DECISION_CODES };
@@ -94,23 +94,26 @@ export async function verifyDecision(doc, { record: heldRecord } = {}) {
   // is not part of this format, so a document carrying one fails instead of showing a signature that
   // nothing checked next to a passing result.
   for (const k of ["pq", "slh"]) if (k in d) check(`no ${k} field (nirium-decision-v1 does not check it)`, false, `${k} present`);
-  check("network is a Solana CAIP-2 id", SOLANA_NETWORK.test(String(d.network)), String(d.network));
-  check("content_sha256 is 64 hex", HEX64.test(String(d.content_sha256)));
-  const record = d.record ?? heldRecord;
-  if (record) {
+  check("network is a Solana CAIP-2 id", typeof d.network === "string" && SOLANA_NETWORK.test(d.network), String(d.network));
+  check("content_sha256 is 64 hex", typeof d.content_sha256 === "string" && HEX64.test(d.content_sha256));
+  // Hash-only means that the document has no record. An empty one (null, "", 0) is a record, and it fails.
+  const record = d.record !== undefined ? d.record : heldRecord ?? undefined;
+  if (record !== undefined) {
     let canon;
     try { canon = canonicalize(record); } catch { canon = null; }
     check("content_sha256 == sha256(canonical(record))", canon !== null && contentSha256(record) === d.content_sha256,
-      d.record ? undefined : "record held by the verifier (hash-only document)");
+      d.record !== undefined ? undefined : "record held by the verifier (hash-only document)");
     check("decision.outcome is a known outcome", DECISION_OUTCOMES.includes(record?.decision?.outcome), String(record?.decision?.outcome));
     check("record.intent.network == network", record?.intent?.network === d.network);
+    const problem = intentProblem(record?.intent);
+    check("record.intent reads as one payment (amount, decimals, addresses, reference)", problem === null, problem ?? undefined);
     // Extensions (docs/receipt-extensions-v1.md): intent.attempt, decision.code, decision.evidence.
     for (const c of decisionExtensionChecks(record)) check(c.name, c.ok, c.detail || undefined);
   }
   const ag = d.agent ?? {};
   const statementOk = check("agent.statement == nirium-audit-v1:<content_sha256>", ag.statement === STATEMENT_PREFIX + d.content_sha256);
   check("agent.alg == ed25519-solana", ag.alg === "ed25519-solana", String(ag.alg));
-  if (record) check("agent.key == record.intent.from (the payer signs)", ag.key === record?.intent?.from);
+  if (record !== undefined) check("agent.key == record.intent.from (the payer signs)", ag.key === record?.intent?.from);
   let sigOk = false;
   if (statementOk && typeof ag.key === "string" && typeof ag.signature === "string") {
     try { sigOk = ed25519Valid(ag.key, ag.statement, ag.signature); } catch { sigOk = false; }

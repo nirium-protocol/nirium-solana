@@ -14,8 +14,8 @@ import { GROUPS, STORIES, type Group, type Story } from "@/lib/examples.ts";
 import { fromFragment } from "@/lib/sign.ts";
 import heroReceipt from "../../../../evidence/2026-11-27/solana-devnet-market-fly-binding.json" with { type: "json" };
 import { fetchCid, type Attempt } from "@/lib/ipfs.ts";
-import { classify, classifyDoc, verifyReceipt, checkOffline, isChainCheck, reasonKey, FOREIGN_URL, type Verdict } from "@/lib/receipt.ts";
-import { DEVNET, MAINNET, MAINNET_BROWSER_RPC, NETWORKS, cleanRpcUrl, explorerTxUrl, formatUnits, lookupTransaction, rpcFailureOf, type RpcFailure, type TxView } from "@/lib/chain.ts";
+import { classify, classifyJson, verifyReceipt, type Input, checkOffline, isChainCheck, reasonKey, FOREIGN_URL, type Verdict } from "@/lib/receipt.ts";
+import { DEVNET, MAINNET, MAINNET_BROWSER_RPC, NETWORKS, cleanRpcUrl, explorerTxUrl, asText, formatToken, formatUnits, lookupTransaction, rpcFailureOf, type RpcFailure, type TxView } from "@/lib/chain.ts";
 import type { Check } from "nirium-solana/verify";
 import { verifyDecision } from "nirium-solana/decision";
 import { links, edit, cachingFetch, withFetch, type Edit } from "@/lib/mechanism.ts";
@@ -31,7 +31,8 @@ type Result =
   | { kind: "foreign"; family: "stellar" | "evm"; cid: string | null }
   | { kind: "mismatch"; cid: string; gateway: string }
   | { kind: "not-found"; cid: string; attempts: Attempt[] }
-  | { kind: "invalid"; reason: "not-json" | "not-a-receipt" | "unknown-network" | "unrecognized" | "bad-link" };
+  | { kind: "unreadable"; message: string }
+  | { kind: "invalid"; reason: Extract<Input, { kind: "invalid" }>["reason"] | "bad-link" };
 
 const short = (s: string) => (s.length > 20 ? `${s.slice(0, 8)}…${s.slice(-8)}` : s);
 const host = (url: string) => url.replace(/^https:\/\//, "");
@@ -55,8 +56,7 @@ export function Explorer() {
   const [group, setGroup] = useState<Group | null>(null);
   const [allShown, setAllShown] = useState(false); // small screens start with six examples
 
-  async function checkDoc(doc: any, source: Source | null, firstEdit?: Edit) {
-    const c = classifyDoc(doc);
+  async function checkDoc(c: Input, source: Source | null, firstEdit?: Edit) {
     if (c.kind === "foreign") return setResult({ kind: "foreign", family: c.family, cid: source?.cid ?? null });
     if (c.kind === "decision") {
       setBusy("checking");
@@ -110,15 +110,13 @@ export function Explorer() {
     if (c.kind === "invalid") return setResult({ kind: "invalid", reason: c.reason });
     if (c.kind === "foreign") return setResult({ kind: "foreign", family: c.family, cid: null });
     try {
-      if (c.kind === "receipt" || c.kind === "decision") return await checkDoc(c.doc, null, firstEdit);
+      if (c.kind === "receipt" || c.kind === "decision") return await checkDoc(c, null, firstEdit);
       if (c.kind === "cid") {
         setBusy("fetching");
         const got = await fetchCid(c.cid);
         if (got.status === "mismatch") return setResult({ kind: "mismatch", cid: c.cid, gateway: got.gateway });
         if (got.status === "not-found") return setResult({ kind: "not-found", cid: c.cid, attempts: got.attempts });
-        let doc: unknown;
-        try { doc = JSON.parse(new TextDecoder().decode(got.bytes)); } catch { return setResult({ kind: "invalid", reason: "not-json" }); }
-        return await checkDoc(doc, { cid: c.cid, gateway: got.gateway, cidCheck: got.cidCheck }, firstEdit);
+        return await checkDoc(classifyJson(new TextDecoder().decode(got.bytes)), { cid: c.cid, gateway: got.gateway, cidCheck: got.cidCheck }, firstEdit);
       }
       setBusy("checking");
       const found: TxView[] = [];
@@ -129,6 +127,9 @@ export function Explorer() {
         catch (e) { error = rpcFailureOf(e) ?? "unreachable"; }
       }
       setResult({ kind: "tx", found, publicMainnet: !rpcUrl, error: found.length ? null : error });
+    } catch (e) {
+      // A file that the checks cannot even read is said so; the page never stays blank.
+      setResult({ kind: "unreadable", message: e instanceof Error ? e.message : "" });
     } finally {
       setBusy(null);
     }
@@ -297,6 +298,7 @@ function ResultView({ result, onEdit, rechecking }: { result: Result; onEdit: (e
   const { lang, t } = usePrefs();
   const w = PAGE_TEXT[lang].verify;
   if (result.kind === "invalid") return <p className="card note">{result.reason === "bad-link" ? w.badLink : t.invalidInput[result.reason]}</p>;
+  if (result.kind === "unreadable") return <p className="card note">{t.badInput} <span className="mono">{result.message}</span></p>;
   if (result.kind === "tx") return <TxResult result={result} />;
   if (result.kind === "foreign") {
     const href = result.family === "stellar" && result.cid ? `${FOREIGN_URL.stellar}?cid=${encodeURIComponent(result.cid)}` : result.family === "evm" && result.cid ? `${FOREIGN_URL.evm}?cid=${encodeURIComponent(result.cid)}` : FOREIGN_URL[result.family];
@@ -311,13 +313,15 @@ function ResultView({ result, onEdit, rechecking }: { result: Result; onEdit: (e
     </div>
   );
   if (result.kind === "decision") return <DecisionResult result={result} />;
+  // No chain is needed to say no: a receipt that fails on its own is invalid wherever the payment is.
+  const failed = result.kind === "partial" && result.checks.some((c) => !c.ok);
   if (result.kind === "partial") return (
     <div>
       <SourceLine source={result.source} />
-      <p className="verdict incomplete"><Mark ok={null} /> {t.partial}</p>
-      <p>{t.partialLead}</p>
+      <p className={`verdict ${failed ? "invalid" : "incomplete"}`}><Mark ok={failed ? false : null} /> {failed ? t.invalid : t.partial}</p>
+      <p>{failed ? t.invalidLead : t.partialLead}</p>
       <CheckGroup title={t.groupReceipt} checks={result.checks} />
-      <div className="card note"><p>{result.why === "too-old" ? w.tooOld : w.nodeDown}</p><pre className="cmd"><code>{CLI}</code></pre></div>
+      {!failed && <div className="card note"><p>{result.why === "too-old" ? w.tooOld : w.nodeDown}</p><pre className="cmd"><code>{CLI}</code></pre></div>}
     </div>
   );
   const v = result.verdict;
@@ -331,10 +335,10 @@ function ResultView({ result, onEdit, rechecking }: { result: Result; onEdit: (e
   return (
     <div>
       <SourceLine source={result.source} />
-      <p className={`verdict ${v.status}`}><Mark ok={v.status === "valid"} /> {label} <span className="net">{NETWORKS[result.network].name}</span>{result.edits.length > 0 && <span className="net edited">{t.mech.edited}</span>}</p>
+      <p className={`verdict ${v.status}`}><Mark ok={v.status === "incomplete" ? null : v.status === "valid"} /> {label} <span className="net">{NETWORKS[result.network].name}</span>{result.edits.length > 0 && <span className="net edited">{t.mech.edited}</span>}</p>
       <p>{result.edits.length ? t.mech.editedLead : lead}</p>
-      {pq.length > 0 && <p className={`source ${pq.every((c) => c.ok) ? "pass" : "warn"}`}><Mark ok={pq.every((c) => c.ok)} /> {pq.every((c) => c.ok) ? t.pqPass : t.pqFail}</p>}
-      <Mechanism links={links(result.doc, result.tx, v.checks)} network={NETWORKS[result.network].name} purpose={result.doc.record?.purpose?.note ?? null}
+      {pq.length > 0 && !pq.some((c) => c.unknown) && <p className={`source ${pq.every((c) => c.ok) ? "pass" : "warn"}`}><Mark ok={pq.every((c) => c.ok)} /> {pq.every((c) => c.ok) ? t.pqPass : t.pqFail}</p>}
+      <Mechanism links={links(result.doc, result.tx, v.checks)} network={NETWORKS[result.network].name} purpose={asText(result.doc.record?.purpose?.note) || null}
         edits={result.edits} onEdit={onEdit} rechecking={rechecking} />
       <details className="all-checks">
         <summary>{t.mech.allChecks.replace("{n}", String(v.checks.length))}</summary>
@@ -353,11 +357,14 @@ function CheckGroup({ title, checks }: { title: string; checks: Check[] }) {
       <h3>{title}</h3>
       <ol className="checks">
         {checks.map((c, i) => {
-          const why = !c.ok && reasonKey(c.name);
+          // Two kinds of "not checked": the chain did not answer, or the file for an optional field was not given.
+          const unread = !!c.unknown || c.detail === "present, not checked";
+          const why = !c.ok && !unread && reasonKey(c.name);
           return (
-            <li key={i} className={c.ok ? "pass" : "fail"}>
-              <span className="state"><Mark ok={c.ok} /> {c.ok ? t.pass : t.fail}</span>
+            <li key={i} className={unread ? "skip" : c.ok ? "pass" : "fail"}>
+              <span className="state"><Mark ok={unread ? null : c.ok} /> {unread ? t.incomplete : c.ok ? t.pass : t.fail}</span>
               <span className="mono name">{c.name}</span>
+              {c.unknown && <span className="why">{t.mech.notChecked}</span>}
               {why && <span className="why">{t.reasons[why]}</span>}
               {c.detail && <span className="mono detail">{c.detail}</span>}
             </li>
@@ -415,24 +422,26 @@ export function DecisionResult({ result }: { result: Extract<Result, { kind: "de
   const { t } = usePrefs();
   const r = result.doc.record ?? {};
   const i = r.intent ?? {};
-  const outcome = String(r.decision?.outcome ?? "");
-  const lead = !result.ok ? t.decision.invalidLead : outcome === "DENY" ? t.decision.deny : outcome === "WAIT" ? t.decision.wait : t.decision.other;
+  const outcome = asText(r.decision?.outcome);
+  // Only the hash is signed here: whatever was decided, by whom and for how much is not in the file.
+  const hashOnly = result.ok && !result.doc.record;
+  const lead = hashOnly ? t.decision.hashOnly : !result.ok ? t.decision.invalidLead : outcome === "DENY" ? t.decision.deny : outcome === "WAIT" ? t.decision.wait : t.decision.other;
   return (
     <div>
       <SourceLine source={result.source} />
-      <p className={`verdict ${result.ok ? "valid" : "invalid"}`}><Mark ok={result.ok} /> {result.ok ? t.valid : t.invalid} <span className="net">{NETWORKS[result.network].name}</span><span className="net">{outcome}</span></p>
+      <p className={`verdict ${hashOnly ? "incomplete" : result.ok ? "valid" : "invalid"}`}><Mark ok={hashOnly ? null : result.ok} /> {hashOnly ? t.partial : result.ok ? t.valid : t.invalid} <span className="net">{NETWORKS[result.network].name}</span>{outcome && <span className="net">{outcome}</span>}</p>
       <p>{lead}</p>
-      <dl className="facts mono">
+      {!hashOnly && <dl className="facts mono">
         <dt>{t.decision.outcome}</dt><dd>{outcome}</dd>
-        {r.decision?.reason && <><dt>{t.decision.reason}</dt><dd>{r.decision.reason}</dd></>}
-        {r.decision?.policyVersion && <><dt>{t.decision.policy}</dt><dd>{r.decision.policyVersion}</dd></>}
-        <dt>{t.decision.amount}</dt><dd>{formatUnits(String(i.amount ?? ""), typeof i.decimals === "number" ? i.decimals : null)} USDC</dd>
-        <dt>{t.decision.to}</dt><dd title={i.to}>{short(String(i.to ?? ""))}</dd>
-        <dt>{t.decision.from}</dt><dd title={i.from}>{short(String(i.from ?? ""))}</dd>
-        <dt>{t.decision.resource}</dt><dd>{String(i.resource ?? "")}</dd>
-        {r.purpose?.note && <><dt>{t.decision.purpose}</dt><dd>{r.purpose.note}</dd></>}
-        {r.purpose?.ref && <><dt>{t.decision.ref}</dt><dd>{r.purpose.ref}</dd></>}
-      </dl>
+        {r.decision?.reason && <><dt>{t.decision.reason}</dt><dd>{asText(r.decision.reason)}</dd></>}
+        {r.decision?.policyVersion && <><dt>{t.decision.policy}</dt><dd>{asText(r.decision.policyVersion)}</dd></>}
+        <dt>{t.decision.amount}</dt><dd>{formatToken(i.amount, i.asset, result.network)}</dd>
+        <dt>{t.decision.to}</dt><dd title={asText(i.to)}>{short(asText(i.to))}</dd>
+        <dt>{result.ok ? t.decision.from : t.decision.fromUnsigned}</dt><dd title={asText(i.from)}>{short(asText(i.from))}</dd>
+        <dt>{t.decision.resource}</dt><dd>{asText(i.resource)}</dd>
+        {r.purpose?.note && <><dt>{t.decision.purpose}</dt><dd>{asText(r.purpose.note)}</dd></>}
+        {r.purpose?.ref && <><dt>{t.decision.ref}</dt><dd>{asText(r.purpose.ref)}</dd></>}
+      </dl>}
       {result.ok && result.doc.record && <After key={result.doc.content_sha256} doc={result.doc} network={result.network} rpc={result.rpc} />}
       <p className="note">{t.decision.noChain}</p>
       <CheckGroup title={t.groupReceipt} checks={result.checks} />

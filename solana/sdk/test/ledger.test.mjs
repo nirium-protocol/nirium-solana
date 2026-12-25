@@ -5,7 +5,7 @@ import { test, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { checkDecisionOnLedger, compareReceipts, readTransfers, DECISION_FORMAT_FROM } from "../ledger.mjs";
-import { ata, TOKEN_PROGRAM, MEMO_PROGRAM } from "../../verify-svm-core.mjs";
+import { ata, TOKEN_PROGRAM, MEMO_PROGRAM, MEMO_V1_PROGRAM } from "../../verify-svm-core.mjs";
 
 const load = (name) => JSON.parse(readFileSync(new URL(`../../../evidence/2026-12-23/solana-devnet-${name}.json`, import.meta.url)));
 const wait = load("held-wait"), allowed = load("held-allowed"), paid = load("held-payment"), deny = load("price-deny"), cheaper = load("price-payment");
@@ -20,12 +20,12 @@ const realFetch = globalThis.fetch;
 after(() => { globalThis.fetch = realFetch; });
 
 /** One USDC transfer with a Memo, as getTransaction (jsonParsed) returns it. */
-async function transfer({ from = I.from, to = I.to, amount = I.amount, memo = I.nonce, authority = from, err = null, time = T0 + 5000, inner = false }) {
+async function transfer({ from = I.from, to = I.to, amount = I.amount, memo = I.nonce, authority = from, err = null, time = T0 + 5000, inner = false, memoProgram = MEMO_PROGRAM }) {
   const [source, destination] = (await Promise.all([ata(from, I.asset, TOKEN_PROGRAM), ata(to, I.asset, TOKEN_PROGRAM)])).map(String);
   const accounts = [authority, source, destination];
   const ix = { programId: TOKEN_PROGRAM, parsed: { type: "transferChecked", info: { authority, source, destination, mint: I.asset, tokenAmount: { amount, decimals: 6 } } } };
   const balance = (accountIndex, owner, value) => ({ accountIndex, mint: I.asset, owner, uiTokenAmount: { amount: value, decimals: 6 } });
-  const memos = memo === null ? [] : [{ programId: MEMO_PROGRAM, parsed: memo }];
+  const memos = memo === null ? [] : [{ programId: memoProgram, parsed: memo }];
   return {
     accounts, memo,
     tx: {
@@ -38,10 +38,11 @@ async function transfer({ from = I.from, to = I.to, amount = I.amount, memo = I.
 async function add(o, signature = `sig${chain.txs.length}`) { chain.txs.push({ signature, ...(await transfer(o)) }); return signature; }
 
 beforeEach(() => {
-  chain = { txs: [], first: 0, firstTime: 0, tip: 9000, tipTime: T0 + 100000, genesis: GENESIS, hidden: new Set(), fail: new Set() };
+  chain = { txs: [], first: 0, firstTime: 0, tip: 9000, tipTime: T0 + 100000, genesis: GENESIS, hidden: new Set(), fail: new Set(), listsMemos: true, cursors: true };
   globalThis.fetch = async (_url, init) => {
     const { method, params } = JSON.parse(init.body);
     if (chain.fail.has(method)) return new Response(JSON.stringify({ error: { code: -32603, message: "down" } }));
+    if (params[1]?.minContextSlot > (chain.nodeAt ?? chain.tip)) { chain.nodeAt += chain.catchUp ?? 0; return new Response(JSON.stringify({ error: { code: -32016, message: "Minimum context slot has not been reached" } })); }
     const answers = {
       getGenesisHash: () => chain.genesis,
       getSlot: () => chain.tip,
@@ -51,7 +52,8 @@ beforeEach(() => {
       getTransaction: () => (chain.hidden.has(params[0]) ? null : chain.txs.find((t) => t.signature === params[0])?.tx ?? null),
       getSignaturesForAddress: () => {
         const all = chain.txs.filter((t) => t.accounts.includes(params[0])).reverse()
-          .map((t) => ({ signature: t.signature, slot: t.tx.slot, blockTime: t.tx.blockTime, err: t.tx.meta.err, memo: t.memo === null ? null : `[${Buffer.byteLength(t.memo)}] ${t.memo}` }));
+          .map((t) => ({ signature: t.signature, slot: t.tx.slot, blockTime: t.tx.blockTime, err: t.tx.meta?.err ?? null, memo: t.memo === null || !chain.listsMemos ? null : `[${Buffer.byteLength(t.memo)}] ${t.memo}` }));
+        if (params[1].before && !chain.cursors) return [];
         const from = params[1].before ? all.findIndex((s) => s.signature === params[1].before) + 1 : 0;
         return all.slice(from, from + params[1].limit);
       },
@@ -153,6 +155,57 @@ test("failing to read the similar payments does not change the answer", async ()
   chain.fail.add("getTransaction");
   const r = await look();
   assert.deepEqual([r.status, r.relatedComplete], ["not_observed", false]);
+});
+
+test("a node behind the tip gets time to catch up, and is not an answer if it does not", { timeout: 20_000 }, async () => {
+  await add({});
+  Object.assign(chain, { nodeAt: 100, catchUp: 9000 });
+  assert.equal((await look()).status, "observed");
+  Object.assign(chain, { nodeAt: 100, catchUp: 0 });
+  const r = await look();
+  assert.deepEqual([r.status, r.reason], ["unknown", "rpc_error"]);
+});
+
+test("a history page that lost its place is not the end of the history", async () => {
+  await add({});
+  const newer = await transfer({ to: other, memo: null, time: T0 + 6000 });
+  for (let i = 0; i < 1000; i++) chain.txs.push({ signature: `newer${i}`, ...newer });
+  assert.equal((await look()).status, "observed");
+  chain.cursors = false;
+  const r = await look();
+  assert.deepEqual([r.status, r.reason], ["unknown", "rpc_error"]);
+  assert.match(r.detail, /lost its place/);
+});
+
+test("a transaction the node did not show in full is not a \"no\"", async () => {
+  await add({});
+  const { tx } = chain.txs[0], whole = structuredClone(tx);
+  const cuts = {
+    "no meta": (t) => { t.meta = null; },
+    "inner instructions not recorded": (t) => { t.transaction.message.instructions[2] = { programId: other }; t.meta.innerInstructions = null; },
+    "transfer not parsed": (t) => { t.transaction.message.instructions[2] = { programId: TOKEN_PROGRAM, data: "raw" }; },
+    "Memo not parsed": (t) => { t.transaction.message.instructions[3] = { programId: MEMO_PROGRAM, data: "raw" }; },
+  };
+  for (const [name, cut] of Object.entries(cuts)) {
+    chain.txs[0].tx = structuredClone(whole);
+    cut(chain.txs[0].tx);
+    const r = await look();
+    assert.deepEqual([r.status, r.reason], ["unknown", "unreadable_transaction"], name);
+  }
+  // Without the balances, the token accounts of the payer and the payee still say whose they are.
+  chain.txs[0].tx = structuredClone(whole);
+  delete chain.txs[0].tx.meta.preTokenBalances; delete chain.txs[0].tx.meta.postTokenBalances;
+  assert.equal((await look()).status, "observed");
+});
+
+test("the payment is found with the first Memo program and on a node that lists no Memos", async () => {
+  const sig = await add({ memoProgram: MEMO_V1_PROGRAM });
+  assert.equal((await look()).payment?.tx, sig);
+  chain.listsMemos = false;
+  assert.equal((await look()).payment?.tx, sig);
+  // Listed without a Memo and not readable: it could be the payment.
+  chain.hidden.add(sig);
+  assert.equal((await look()).reason, "unreadable_transaction");
 });
 
 test("refuses a receipt that does not verify or does not carry its record", async () => {

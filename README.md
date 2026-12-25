@@ -71,7 +71,8 @@ cd solana && npm ci
 node verify-svm-receipt.mjs ../evidence/2026-11-26/solana-devnet-binding.json
 ```
 
-Exit code 0 means valid, 1 means a check failed, 2 means bad input. `--no-sig` skips the
+Exit code 0 means valid, 1 means a check failed, 2 means bad input, 3 means that nothing failed but
+the chain could not be read in full. `--no-sig` skips the
 signature check and says so in the output; it is only for testing against third-party
 transactions.
 

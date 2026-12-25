@@ -53,7 +53,7 @@ const en = {
     head: { same_attempt: "Same payment. Nothing changed", same_reference: "Same reference, but not the same payment", unrelated: "Two different payments" } as Record<Comparison["relation"], string>,
     changedHead: "The payment is not what the receipts say",
     unreadHead: "The two receipts agree, but the check is not complete",
-    unreadText: "Both describe the same payment. One of the checks below did not pass, so this is not confirmed on Solana.",
+    unreadText: "Both describe the same payment. One of the checks below could not be made, so this is not confirmed on Solana.",
     text: {
       same_attempt: "What was paid is what was decided on, term by term.",
       same_reference: "Same wallet and same reference. This changed: {fields}.",
@@ -130,7 +130,7 @@ const es: AfterText = {
     head: { same_attempt: "Es el mismo pago. No cambió nada", same_reference: "Misma referencia, pero no es el mismo pago", unrelated: "Son dos pagos distintos" },
     changedHead: "El pago no es el que dicen los recibos",
     unreadHead: "Los dos recibos coinciden, pero falta una revisión",
-    unreadText: "Los dos describen el mismo pago. Una de las revisiones de abajo no pasó, así que no está confirmado en Solana.",
+    unreadText: "Los dos describen el mismo pago. Una de las revisiones de abajo no se pudo hacer, así que no está confirmado en Solana.",
     text: {
       same_attempt: "Lo que se pagó es lo que se decidió, dato por dato.",
       same_reference: "Misma cartera y misma referencia. Esto cambió: {fields}.",

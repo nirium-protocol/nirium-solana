@@ -2,7 +2,7 @@
 // receipt the visitor pasted, and sorts the result for the page. Nothing leaves the browser except
 // the RPC calls the verifier makes to the receipt's own network.
 
-import { verifyBinding, contentSha256, ed25519Valid, STATEMENT_PREFIX, VERSION, type Check } from "nirium-solana/verify";
+import { parseReceiptJson, verifyBinding, verifyBindingDocument, type Check } from "nirium-solana/verify";
 import { extractCid } from "./ipfs.ts";
 import { NETWORKS, MAINNET, extractSignature, rpcFailureOf, type RpcFailure } from "./chain.ts";
 
@@ -12,18 +12,14 @@ export type Input =
   | { kind: "signature"; signature: string }
   | { kind: "cid"; cid: string }
   | { kind: "foreign"; family: "stellar" | "evm" }
-  | { kind: "invalid"; reason: "not-json" | "not-a-receipt" | "unknown-network" | "unrecognized" };
+  | { kind: "invalid"; reason: "not-json" | "two-readings" | "not-a-receipt" | "unknown-network" | "unrecognized" };
 
 /** Decides what was pasted: a CID (or gateway URL), a transaction signature, or a receipt. The
  *  network comes from the receipt itself, never from the page. */
 export function classify(text: string): Input {
   const t = text.trim();
   if (!t) return { kind: "invalid", reason: "unrecognized" };
-  if (t.startsWith("{")) {
-    let doc: any;
-    try { doc = JSON.parse(t); } catch { return { kind: "invalid", reason: "not-json" }; }
-    return classifyDoc(doc);
-  }
+  if (t.startsWith("{")) return classifyJson(t);
   const cid = extractCid(t);
   if (cid) return { kind: "cid", cid };
   const signature = extractSignature(t);
@@ -32,16 +28,26 @@ export function classify(text: string): Input {
   return { kind: "invalid", reason: "unrecognized" };
 }
 
+/** A receipt as text. A repeated key is refused: this page would show one value and another program the other. */
+export function classifyJson(text: string): Input {
+  let doc: any;
+  try { doc = parseReceiptJson(text); }
+  catch (e) { return { kind: "invalid", reason: e instanceof SyntaxError ? "not-json" : "two-readings" }; }
+  return classifyDoc(doc);
+}
+
 /** A parsed document: a receipt for this page's networks, one for another network, or neither. */
 export function classifyDoc(doc: any): Input {
-  const network = doc?.record?.payment?.network ?? doc?.network;
+  const decision = doc?.version === "nirium-decision-v1";
+  const network = decision ? doc.network : doc?.record?.payment?.network ?? doc?.network;
+  const known = typeof network === "string" && !!NETWORKS[network];
   if (typeof network === "string" && network.startsWith("stellar:")) return { kind: "foreign", family: "stellar" };
   if (typeof network === "string" && network.startsWith("eip155:")) return { kind: "foreign", family: "evm" };
   // A decision receipt (what the payer's pre-sign policy decided, refusals included) has no
   // transfer to bind to: it is checked by its hash and the payer's signature.
-  if (doc?.version === "nirium-decision-v1") return NETWORKS[network] ? { kind: "decision", doc, network } : { kind: "invalid", reason: "unknown-network" };
+  if (decision) return known ? { kind: "decision", doc, network } : { kind: "invalid", reason: "unknown-network" };
   if (typeof doc?.record?.payment?.network !== "string") return { kind: "invalid", reason: "not-a-receipt" };
-  if (!NETWORKS[network]) return { kind: "invalid", reason: "unknown-network" };
+  if (!known) return { kind: "invalid", reason: "unknown-network" };
   return { kind: "receipt", doc, network };
 }
 
@@ -49,23 +55,11 @@ export function classifyDoc(doc: any): Input {
 export const FOREIGN_URL = { stellar: "https://nirium.xyz/verify", evm: "https://nirium.xyz/avalanche/explorer" } as const;
 
 /**
- * What can be checked without the chain: the hash of the record, the statement, who signed and
- * the signature. Used when a mainnet receipt has no RPC to ask; never reported as VALID.
+ * What can be checked without the chain: the shape of the document, the hash of the record, who signed,
+ * the signatures and the optional fields. When all of it passes the receipt is still not VALID; when
+ * something fails, no chain can make it valid.
  */
-export function checkOffline(doc: any): Check[] {
-  const p = doc?.record?.payment ?? {};
-  const a = doc?.agent ?? {};
-  const computed = contentSha256(doc?.record);
-  let sigOk = false;
-  try { sigOk = typeof a.key === "string" && typeof a.signature === "string" && ed25519Valid(a.key, String(a.statement), a.signature); } catch { sigOk = false; }
-  return [
-    { name: "version == nirium-payment-binding-v1", ok: doc?.version === VERSION, detail: `version=${doc?.version}` },
-    { name: "content_sha256 == sha256(canonical(record))", ok: doc?.content_sha256 === computed, detail: `doc=${doc?.content_sha256} computed=${computed}` },
-    { name: "agent.statement == nirium-audit-v1:<content_sha256>", ok: a.statement === STATEMENT_PREFIX + doc?.content_sha256, detail: `statement=${a.statement}` },
-    { name: "agent.key == payment.from (payer signs)", ok: !!a.key && a.key === p.from, detail: `key=${a.key}` },
-    { name: "ed25519 signature by agent.key over agent.statement", ok: sigOk, detail: "" },
-  ];
-}
+export const checkOffline = (doc: unknown): Check[] => verifyBindingDocument(doc).checks;
 
 export type Verdict =
   | { status: "valid" | "invalid"; checks: Check[] }
@@ -74,20 +68,21 @@ export type Verdict =
   | { status: "rpc-error"; failure: RpcFailure }
   | { status: "bad-input"; message: string };
 
-const TRANSPORT = /transport, not a verdict|RPC error HTTP|Failed to fetch/;
-
 export async function verifyReceipt(doc: unknown, network: string, customRpc: string | null): Promise<Verdict> {
   if (network === MAINNET && !customRpc) return { status: "needs-rpc" };
+  const offline = checkOffline(doc);
+  if (offline[0].name === "document is well-formed") return { status: "bad-input", message: offline[0].detail };
   let res;
   try {
     res = await verifyBinding(doc, { rpc: customRpc ?? undefined });
   } catch (e) {
-    const failure = rpcFailureOf(e);
-    return failure ? { status: "rpc-error", failure } : { status: "bad-input", message: String((e as Error).message) };
+    // The document reads well, so what failed is the node, whatever the error says.
+    return offline.every((c) => c.ok) ? { status: "rpc-error", failure: rpcFailureOf(e) ?? "unreachable" } : { status: "invalid", checks: offline };
   }
-  // A check that failed because the RPC did not answer is not a verdict on the receipt.
-  const transport = res.checks.find((c) => !c.ok && TRANSPORT.test(c.detail));
-  if (transport) return { status: "incomplete", checks: res.checks, failure: rpcFailureOf(transport.detail) ?? "unreachable" };
+  // A check the chain did not answer is not a verdict on the receipt; one that failed is, also next to it.
+  const unread = res.checks.find((c) => c.unknown);
+  if (unread?.unknown && res.checks.every((c) => c.ok || c.unknown))
+    return { status: "incomplete", checks: res.checks, failure: unread.unknown === "rpc" ? rpcFailureOf(unread.detail) ?? "unreachable" : unread.unknown };
   return { status: res.ok ? "valid" : "invalid", checks: res.checks };
 }
 

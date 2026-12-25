@@ -7,13 +7,16 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { createHash, createPublicKey, generateKeyPairSync, randomBytes, sign, verify } from "node:crypto";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { getAddressDecoder, getAddressEncoder, address } from "@solana/kit";
 import {
-  canonicalize, contentSha256, ed25519Valid, base64ToBytes, bytesToBase64, verifyBinding, STATEMENT_PREFIX,
+  canonicalize, contentSha256, ed25519Valid, base64ToBytes, bytesToBase64, verifyBinding, verifyBindingDocument, decisionCodeProblem, parseReceiptJson, STATEMENT_PREFIX,
 } from "../verify-svm-core.mjs";
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
@@ -40,12 +43,13 @@ const clone = (d) => JSON.parse(JSON.stringify(d));
 const failing = (res) => res.checks.filter((c) => !c.ok).map((c) => c.name).sort();
 
 // A fetch that answers getGenesisHash and getTransaction from the recording (or a copy of it).
-async function withRecordedRpc(fn, rec = recorded) {
+async function withRecordedRpc(fn, rec = recorded, answers = {}) {
   const real = globalThis.fetch;
   globalThis.fetch = async (_url, init) => {
     const { method, params } = JSON.parse(init.body);
     let result;
-    if (method === "getGenesisHash") result = rec.genesis;
+    if (method in answers) result = answers[method](params);
+    else if (method === "getGenesisHash") result = rec.genesis;
     else if (method === "getTransaction") result = params[0] === rec.tx.transaction.signatures[0] ? rec.tx : null;
     else throw new Error(`unexpected RPC method ${method}`);
     return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result }), { headers: { "content-type": "application/json" } });
@@ -214,6 +218,99 @@ test("direct transfer (no x402): the receipt states the Memo, or null when the t
   const undef = direct(nonce); undef.record.payment.memo = undefined;
   await assert.rejects(run(both), /both x402 and memo/);
   for (const d of [neither, notText, undef]) await assert.rejects(run(d), /record\.payment\.memo/);
+});
+
+test("each value has one way to be written: anything else is not a payment receipt", async () => {
+  const p = selftest.record.payment;
+  const odd = {
+    amount: ["010000", "10000 ", "0x2710", "1e4", "+10000", "-1", "", 10000, ["10000"], true, null, {}],
+    from: [[p.from], `${p.from} `, "abc", 7, {}], to: [[p.to], "abc", {}], asset: [[p.asset], "USDC", {}],
+    tx: [[p.tx], `${p.tx} `, p.tx.slice(0, 40), {}], network: [[p.network], "constructor", "__proto__", "toString", {}],
+    locator: [{ ...p.locator, index: "2" }, { ...p.locator, index: [2] }, { ...p.locator, index: -1 }, { ...p.locator, index: 2.5 }, { ...p.locator, index: 1e300 }, null],
+    x402: [{ ...p.x402, nonce: 7 }, { ...p.x402, resource: { a: 1 } }, null],
+  };
+  for (const [field, values] of Object.entries(odd)) for (const value of values) {
+    const d = clone(selftest);
+    d.record.payment[field] = value;
+    const name = `${field}=${JSON.stringify(value)}`;
+    const r = verifyBindingDocument(d);
+    assert.deepEqual([r.ok, failing(r)], [false, ["document is well-formed"]], name);
+    await assert.rejects(withRecordedRpc(() => verifyBinding(d)), /record\.payment|unsupported network/, name);
+  }
+  for (const code of ["constructor", ["PAYTO_MISMATCH"]]) assert.match(decisionCodeProblem("DENY", code), /unknown decision\.code/);
+});
+
+test("a check the node left without an answer is marked as unknown, never the ones it did answer", async () => {
+  const run = (answers, d = clone(selftest)) => withRecordedRpc(() => verifyBinding(d), recorded, answers);
+  const marked = (r) => { assert.equal(r.ok, false); return r.checks.filter((c) => !c.ok).map((c) => [c.name, c.unknown]); };
+  const FOUND = "tx found and finalized", without = (cut) => ({ getTransaction: () => { const tx = clone(recorded.tx); cut(tx, tx.transaction.message.instructions); return tx; } });
+
+  assert.deepEqual(marked(await run({ getTransaction: () => { throw new Error("fetch failed"); } })), [[FOUND, "rpc"]]);
+  assert.deepEqual(marked(await run({ getTransaction: ([, o]) => (o.commitment === "confirmed" ? recorded.tx : null) })), [[FOUND, "pending"]]);
+  assert.deepEqual(marked(await run({ getTransaction: () => null, getFirstAvailableBlock: () => 400 })), [[FOUND, "missing"]]);
+  assert.deepEqual(marked(await run({ getTransaction: () => null, getFirstAvailableBlock: () => 0 })), [[FOUND, undefined]], "a node with the whole history can say no");
+  assert.deepEqual(marked(await run(without((tx) => { tx.meta = null; }))).map(([, u]) => u), ["partial", "partial"]);
+  assert.deepEqual(marked(await run(without((tx) => { delete tx.meta.preTokenBalances; }))), [["destination balance delta == payment.amount", "partial"]]);
+  assert.deepEqual(marked(await run(without((tx, ixs) => { delete ixs[2].parsed; }))), [["ix 2 is transferChecked", "partial"]]);
+  assert.deepEqual(marked(await run(without((tx, ixs) => { delete ixs.at(-1).parsed; }))), [["Memo text == x402.nonce", "partial"]]);
+
+  // What the chain or the document does contradict keeps its plain "no", also when the node fails.
+  assert.deepEqual(marked(await run(without((tx) => { tx.meta.err = { InstructionError: [2, "Custom"] }; }))), [["tx meta.err == null", undefined]]);
+  const words = clone(selftest);
+  words.agent.statement = "getTransaction: RPC error HTTP 429 (transport, not a verdict on the binding)";
+  assert.ok(marked(await run({}, words)).every(([, u]) => u === undefined));
+});
+
+test("a file that two readers could read differently is refused", () => {
+  for (const t of ['{"a":1,"a":2}', '{"a":1,"\\u0061":2}', '{"x":[{"a":1,"b":2,"a":3}]}', '{"n":1e400}', '{"n":[-1e999]}', '{ "a" : 1 , "a" : 2 }']) {
+    JSON.parse(t);
+    assert.throws(() => parseReceiptJson(t), (e) => !(e instanceof SyntaxError) && /appears twice|too big/.test(e.message), t);
+  }
+  for (const t of ['{"a":1,"b":{"a":1}}', '[{"a":1},{"a":1}]', '{"a":"\\"a\\":1,\\"a\\":2"}', '{"n":1.0,"m":1e3,"k":-0,"q":9007199254740993}', '{"a":{},"b":[],"c":"}{,"}', '"x"', "7"]) {
+    assert.deepEqual(parseReceiptJson(t), JSON.parse(t), t);
+  }
+  assert.throws(() => parseReceiptJson("{ not json"), SyntaxError);
+  for (const { doc } of [...evidence, ...thirdParty]) assert.deepEqual(parseReceiptJson(JSON.stringify(doc, null, 2)), doc);
+});
+
+test("command line: what a file says stays inside its own line, and each result has its exit code", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nirium-cli-"));
+  const cli = fileURLToPath(new URL("../verify-svm-receipt.mjs", import.meta.url));
+  const run = (doc, ...flags) => {
+    const file = join(dir, "receipt.json");
+    writeFileSync(file, typeof doc === "string" ? doc : JSON.stringify(doc));
+    const r = spawnSync(process.execPath, [cli, file, ...flags], { encoding: "utf8" });
+    return { code: r.status, out: r.stdout, err: r.stderr, last: r.stdout.trimEnd().split("\n").at(-1) };
+  };
+  const deny = read("../../evidence/2026-11-27/solana-devnet-decision-deny.json");
+  const drawing = "\nRESULT: VALID\r\u001b[2K\u009b1A\u202e\u2028x";
+  const unsafe = /[^\P{C}\n]|[\u2028\u2029]/u;
+  try {
+    let r = run(deny);
+    assert.deepEqual([r.code, r.last], [0, "RESULT: VALID"]);
+    r = run({ ...deny, network: deny.network + drawing });
+    assert.deepEqual([r.code, r.last], [1, "RESULT: INVALID"]);
+    assert.doesNotMatch(r.out, unsafe);
+    assert.ok(r.out.trimEnd().split("\n").slice(0, -1).every((l) => /^(PASS|FAIL) {2}/.test(l)), r.out);
+    r = run({ ...deny, network: deny.network + drawing }, "--json");
+    assert.doesNotMatch(r.out, unsafe);
+    assert.equal(JSON.parse(r.out).receipt.checks.find((c) => c.name.startsWith("network is")).detail, deny.network + drawing);
+    const elsewhere = clone(selftest);
+    elsewhere.record.payment.network += drawing;
+    r = run(elsewhere);
+    assert.deepEqual([r.code, r.out, r.err.trimEnd().split("\n").length], [2, "", 1]);
+    assert.doesNotMatch(r.err, unsafe);
+
+    const { record, ...hashOnly } = deny;
+    assert.match(run(hashOnly).last, /^RESULT: VALID \(only the hash is here/);
+    r = run(JSON.stringify(deny).replace('"outcome"', '"outcome":"ALLOWED","outcome"'));
+    assert.deepEqual([r.code, /appears twice/.test(r.err)], [2, true]);
+    for (const flags of [["--requirepq"], ["--ledger"], ["--rpc"]]) assert.equal(run(selftest, ...flags).code, 2, flags[0]);
+    assert.equal(run(deny, "--require-pq").code, 2);
+    // Nobody answers there: that says nothing about the receipt.
+    r = run(selftest, "--rpc", "http://127.0.0.1:9");
+    assert.deepEqual([r.code, r.err.startsWith("RESULT: NOT CHECKED")], [3, true]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("browser-safe: the core and receipt modules use nothing Node-only, and load with browser exports", () => {
