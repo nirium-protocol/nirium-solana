@@ -9,7 +9,7 @@
 // No keys, no writes and no Node-only APIs: runs in Node and in the browser.
 
 import {
-  NETWORKS, TOKEN_PROGRAM, TOKEN_2022_PROGRAM, MEMO_PROGRAM,
+  NETWORKS, TOKEN_PROGRAM, TOKEN_2022_PROGRAM, MEMO_PROGRAM, MEMO_V1_PROGRAM,
   ata, attemptOf, getTx, paymentAttemptOf, rpcCall, verifyBinding,
 } from "../verify-svm-core.mjs";
 import { verifyDecision } from "./decision.mjs";
@@ -28,33 +28,36 @@ const iso = (seconds) => (typeof seconds === "number" ? new Date(seconds * 1000)
 const text = new TextEncoder();
 /** How getSignaturesForAddress writes one memo: its length in bytes, then the text. */
 const memoEntry = (memo) => `[${text.encode(memo).length}] ${memo}`;
+const TOKEN_PROGRAMS = [TOKEN_PROGRAM, TOKEN_2022_PROGRAM];
+const MEMO_PROGRAMS = [MEMO_PROGRAM, MEMO_V1_PROGRAM];
 
 /**
  * The token transfers and Memos of a jsonParsed getTransaction result, top level and inner.
  * `authority` is who moved the money and `source` whose account it left: they differ with a delegate.
+ * `known` maps token accounts to their { owner, mint }, for a node that leaves the balances out.
  */
-export function readTransfers(tx) {
+export function readTransfers(tx, known = new Map()) {
   const msg = tx.transaction.message;
   const keys = msg.accountKeys.map((k) => (typeof k === "string" ? k : k.pubkey));
   const balances = [...(tx.meta?.postTokenBalances ?? []), ...(tx.meta?.preTokenBalances ?? [])];
-  const balanceOf = (account) => balances.find((b) => keys[b.accountIndex] === account);
+  const balanceOf = (account) => ({ ...known.get(account), ...balances.find((b) => keys[b.accountIndex] === account) });
   const all = [
     ...msg.instructions.map((ix, i) => [String(i), ix]),
     ...(tx.meta?.innerInstructions ?? []).flatMap((g) => g.instructions.map((ix, j) => [`${g.index}.${j}`, ix])),
   ];
   const transfers = [], memos = [];
   for (const [index, ix] of all) {
-    if (ix.programId === MEMO_PROGRAM) { if (typeof ix.parsed === "string") memos.push(ix.parsed); continue; }
-    if (ix.programId !== TOKEN_PROGRAM && ix.programId !== TOKEN_2022_PROGRAM) continue;
+    if (MEMO_PROGRAMS.includes(ix.programId)) { if (typeof ix.parsed === "string") memos.push(ix.parsed); continue; }
+    if (!TOKEN_PROGRAMS.includes(ix.programId)) continue;
     const { type, info } = ix.parsed ?? {};
     if (!info || !["transfer", "transferChecked", "transferCheckedWithFee"].includes(type)) continue;
     const from = balanceOf(info.source), to = balanceOf(info.destination);
     transfers.push({
       index,
-      from: from?.owner ?? info.authority ?? info.multisigAuthority ?? null,
+      from: from.owner ?? info.authority ?? info.multisigAuthority ?? null,
       authority: info.authority ?? info.multisigAuthority ?? null,
-      to: to?.owner ?? null,
-      asset: info.mint ?? to?.mint ?? from?.mint ?? null,
+      to: to.owner ?? null,
+      asset: info.mint ?? to.mint ?? from.mint ?? null,
       amount: String(info.tokenAmount?.amount ?? info.amount),
     });
   }
@@ -68,18 +71,43 @@ const differing = (intent, transfer, memos) => [
   ...(memos.includes(intent.nonce) ? [] : ["nonce"]),
 ];
 
-/** Newest first, every finalized signature that mentions `address`, back to `fromTime` (seconds). */
-async function signaturesOf(url, address, fromTime, maxPages) {
-  const list = [];
-  let before;
-  for (let page = 0; page < maxPages; page++) {
-    const got = await rpcCall(url, "getSignaturesForAddress", [address, { limit: PAGE, commitment: "finalized", ...(before ? { before } : {}) }]);
-    list.push(...got);
-    const last = got.at(-1);
-    if (got.length < PAGE || (typeof last.blockTime === "number" && last.blockTime < fromTime)) return { list, complete: true };
-    before = last.signature;
+/** False when the node left part of the transaction out: then "the payment is not in it" is not an answer. */
+const shownInFull = (tx) => Array.isArray(tx.meta.innerInstructions)
+  && [...tx.transaction.message.instructions, ...tx.meta.innerInstructions.flatMap((g) => g.instructions)]
+    .every((ix) => typeof ix.programId === "string" && (ix.parsed !== undefined || ![...TOKEN_PROGRAMS, ...MEMO_PROGRAMS].includes(ix.programId)));
+/** A transfer with a term the node did not show, and nothing different in the ones it did. */
+const couldBe = (intent, transfer) => TERMS.some((k) => transfer[k] === null) && TERMS.every((k) => transfer[k] === null || transfer[k] === intent[k]);
+
+const MIN_SLOT_NOT_REACHED = -32016;
+/**
+ * One page of history, from a node that has reached `tip`: one that is behind would leave the newest
+ * payments out without saying so. It gets a few seconds to catch up before this throws.
+ */
+async function signaturePage(url, address, tip, before) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await rpcCall(url, "getSignaturesForAddress", [address, { limit: PAGE, commitment: "finalized", minContextSlot: tip, ...(before ? { before } : {}) }]);
+    } catch (e) { if (e.rpc?.code !== MIN_SLOT_NOT_REACHED || attempt === 3) throw e; }
+    await new Promise((r) => setTimeout(r, 500 * 2 ** attempt));
   }
-  return { list, complete: false };
+}
+
+/**
+ * Newest first, every finalized signature that mentions `address`, back to `fromTime` (seconds).
+ * Each page starts at the last signature of the one before. If it is not there, the node does not know
+ * that point of the history, and its empty answer is not the end of it.
+ */
+async function signaturesOf(url, address, fromTime, maxPages, tip) {
+  const list = await signaturePage(url, address, tip);
+  for (;;) {
+    const last = list.at(-1);
+    if (list.length < 2 || (typeof last.blockTime === "number" && last.blockTime < fromTime)) return { list, complete: true };
+    if (list.length >= maxPages * PAGE) return { list, complete: false };
+    const [first, ...older] = await signaturePage(url, address, tip, list.at(-2).signature);
+    if (first?.signature !== last.signature) throw new Error("getSignaturesForAddress: the node lost its place in the history");
+    if (!older.length) return { list, complete: true };
+    list.push(...older);
+  }
 }
 
 /** The oldest slot this node says it can answer for, and its time. Slot 0 means the whole chain. */
@@ -136,46 +164,65 @@ export async function checkDecisionOnLedger(doc, { rpc, since, maxPages = 10, ma
     const accountsOf = (owner) => Promise.all(programs.map((p) => ata(owner, intent.asset, p)));
     const payerAccounts = [intent.from, ...(await accountsOf(intent.from))].map(String);
     out.read.accounts = payerAccounts;
-    const histories = await Promise.all(payerAccounts.map((a) => signaturesOf(url, a, neededFrom, maxPages)));
+    const histories = await Promise.all(payerAccounts.map((a) => signaturesOf(url, a, neededFrom, maxPages, tip)));
     const mine = new Map(histories.flatMap((h) => h.list).map((s) => [s.signature, s]));
     out.read.signatures = mine.size;
+
+    const payeeAccounts = (await accountsOf(intent.to)).map(String);
+    const known = new Map([[intent.from, payerAccounts.slice(1)], [intent.to, payeeAccounts]].flatMap(([owner, list]) => list.map((a) => [a, { owner, mint: intent.asset }])));
+    /** One transaction of the payer: what it moved, the payment if it is in it, and whether the node showed enough to say it is not. */
+    const examine = async (s) => {
+      const tx = await getTx(url, s.signature, "finalized");
+      if (!tx?.meta) return { unread: true, own: [], memos: [] };
+      const at = { tx: s.signature, slot: tx.slot, time: iso(tx.blockTime) };
+      if (tx.meta.err !== null) return { at, failed: true, own: [], memos: [] };
+      const { transfers, memos } = readTransfers(tx, known);
+      const own = transfers.filter((t) => t.from === intent.from || t.authority === intent.from);
+      return { at, own, memos, match: own.find((t) => differing(intent, t, memos).length === 0), unread: !shownInFull(tx) || own.some((t) => couldBe(intent, t)) };
+    };
+    const observed = (x) => ({ status: "observed", payment: { ...x.at, memo: intent.nonce, index: x.match.index }, ...out });
+    const relate = (x, memo, transfers) => { for (const t of transfers) out.related.push({ ...x.at, memo, to: t.to, amount: t.amount, asset: t.asset, differs: differing(intent, t, x.memos) }); };
 
     const wanted = memoEntry(intent.nonce);
     const inRange = [...mine.values()].filter((s) => !(typeof s.blockTime === "number" && s.blockTime < neededFrom));
     const sameNonce = inRange.filter((s) => s.memo?.includes(wanted));
     let unreadable = null;
     for (const s of sameNonce) {
-      const tx = await getTx(url, s.signature, "finalized");
-      if (!tx) { unreadable = s.signature; continue; }
-      const found = { tx: s.signature, slot: tx.slot, time: iso(tx.blockTime), memo: intent.nonce };
-      if (tx.meta?.err !== null) { out.failed.push(found); continue; }
-      const { transfers, memos } = readTransfers(tx);
-      const own = transfers.filter((t) => t.from === intent.from || t.authority === intent.from);
-      const match = own.find((t) => differing(intent, t, memos).length === 0);
-      if (match) return { status: "observed", payment: { ...found, index: match.index }, ...out };
-      for (const t of own) out.related.push({ ...found, to: t.to, amount: t.amount, asset: t.asset, differs: differing(intent, t, memos) });
+      const x = await examine(s);
+      if (x.match) return observed(x);
+      if (x.failed) out.failed.push({ ...x.at, memo: intent.nonce });
+      else if (x.unread) unreadable = s.signature;
+      else relate(x, intent.nonce, x.own);
     }
 
-    // Similar payments: the same payer paying the same payee with another reference. They never change
-    // the answer, and neither does failing to read them.
-    out.relatedComplete = await (async () => {
-      const payee = await Promise.all((await accountsOf(intent.to)).map((a) => signaturesOf(url, String(a), neededFrom, 1)));
-      const theirs = new Set(payee.flatMap((p) => p.list).map((s) => s.signature));
-      const others = inRange.filter((s) => s.err === null && theirs.has(s.signature) && !sameNonce.includes(s));
-      const room = Math.max(0, maxRelated - out.related.length);
-      for (const s of others.slice(0, room)) {
-        const tx = await getTx(url, s.signature, "finalized");
-        if (!tx) return false;
-        const { transfers, memos } = readTransfers(tx);
-        for (const t of transfers.filter((x) => x.to === intent.to && (x.from === intent.from || x.authority === intent.from)))
-          out.related.push({ tx: s.signature, slot: tx.slot, time: iso(tx.blockTime), memo: memos[0] ?? null, to: t.to, amount: t.amount, asset: t.asset, differs: differing(intent, t, memos) });
-      }
-      return others.length <= room && payee.every((p) => p.complete);
-    })().catch(() => false);
+    const doubt = unreadable ? ["unreadable_transaction", unreadable]
+      : histories.some((h) => !h.complete) ? ["too_many_transactions", `${mine.size} signatures read`]
+      : start.time === null || start.time > neededFrom ? ["range_not_covered", `this node's history starts ${range.fromTime ?? `at slot ${start.slot}`}`]
+      : null;
 
-    if (unreadable) return unknown("unreadable_transaction", unreadable);
-    if (histories.some((h) => !h.complete)) return unknown("too_many_transactions", `${mine.size} signatures read`);
-    if (start.time === null || start.time > neededFrom) return unknown("range_not_covered", `this node's history starts ${range.fromTime ?? `at slot ${start.slot}`}`);
+    // The other transactions with the payee. One listed with another Memo is a similar payment: it never
+    // changes the answer, and neither does failing to read it. One listed without a Memo has to be read
+    // before answering "not observed": a node that does not store Memos lists them all like that.
+    const others = inRange.filter((s) => !s.err && !sameNonce.includes(s));
+    const noMemo = (s) => typeof s.memo !== "string";
+    const payee = await Promise.all(payeeAccounts.map((a) => signaturesOf(url, a, neededFrom, others.some(noMemo) ? maxPages : 1, tip))).catch(() => []);
+    const theirs = new Set(payee.flatMap((p) => p.list).map((s) => s.signature));
+    let complete = payee.length > 0 && payee.every((p) => p.complete);
+    let optional = Math.max(0, maxRelated - out.related.length);
+    for (const s of others.filter((s) => theirs.has(s.signature) || (!complete && noMemo(s)))) {
+      const must = !doubt && noMemo(s);
+      if (!must && optional-- <= 0) { complete = false; continue; }
+      let x;
+      try { x = await examine(s); } catch (e) { if (must) throw e; complete = false; optional = 0; continue; }
+      if (x.match) return observed(x);
+      if (x.unread && must) return unknown("unreadable_transaction", s.signature);
+      const paid = x.own.filter((t) => t.to === intent.to), room = Math.max(0, maxRelated - out.related.length);
+      if (x.unread || paid.length > room) complete = false;
+      relate(x, x.memos[0] ?? null, paid.slice(0, room));
+    }
+    out.relatedComplete = complete;
+
+    if (doubt) return unknown(...doubt);
     return { status: "not_observed", ...out };
   } catch (e) {
     return unknown("rpc_error", String(e?.message ?? e));

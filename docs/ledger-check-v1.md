@@ -26,8 +26,8 @@ needed, and an earlier payment does not count.
 
 **Reasons for `unknown`:** `wrong_network` (the node serves another cluster), `range_not_covered`
 (its history starts too late, or `since` is in the future), `too_many_transactions` (more than
-`maxPages` pages of 1,000 for one address), `unreadable_transaction` (a candidate could not be read),
-`rpc_error`. Many public mainnet nodes keep only the last days, and answer `unknown` for older
+`maxPages` pages of 1,000 for one address), `unreadable_transaction` (a candidate could not be read, or
+the node left part of it out), `rpc_error` (also a node that has not reached `range.toSlot` yet). Many public mainnet nodes keep only the last days, and answer `unknown` for older
 decisions.
 
 **`related`** lists similar payments with the terms that change in `differs`: the same reference with
