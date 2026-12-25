@@ -2,7 +2,7 @@
 // Language and theme, kept in the visitor's own localStorage (never sent anywhere), and the chrome
 // every page shares: the status bar, the header with the N, and the footer.
 import { createContext, useContext, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "./Link";
 import pkg from "nirium-solana/package.json";
 import { STRINGS, type Lang, type Strings } from "@/lib/i18n.ts";
 import { Logo } from "./Logo";
@@ -48,7 +48,7 @@ export function Prefs({ children }: { children: React.ReactNode }) {
           <Link href="/developers">{lang === "es" ? "Desarrolladores" : "Developers"}</Link>
         </nav>
         <div className="toggles">
-          <a className="allchains" href="https://nirium.xyz/chains">{t.allChains}</a>
+          <a className="allchains" href="https://nirium.xyz/networks">{t.allChains}</a>
           <div role="group" aria-label={t.langLabel}>
             {(["en", "es"] as const).map((l) => (
               <button key={l} type="button" lang={l} aria-pressed={lang === l} onClick={() => pickLang(l)}>{l.toUpperCase()}</button>

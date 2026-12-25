@@ -4,7 +4,7 @@ Pay and charge with x402 on Solana, refuse a payment before it is signed, and ke
 payer-signed receipt bound to the exact SPL `TransferChecked`.
 
 The chain already shows who paid whom, how much and when. The receipt adds what the chain does
-not keep: which order the payment was for and who declared it. Anyone can check it against
+not keep: which order the payment was for and which key declared it. Anyone can check it against
 Solana with a public RPC. Part of [Nirium](https://nirium.xyz). Source, tests and the team's
 test payments: [nirium-solana](https://github.com/nirium-protocol/nirium-solana).
 

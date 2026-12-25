@@ -9,7 +9,7 @@ Pay and charge with x402 on Solana, refuse a payment before it is signed, and ke
 that says what the payment was for, for x402 payments and for direct USDC transfers.
 
 The chain already shows who paid whom, how much, and when. A Nirium receipt adds what the chain
-does not keep: which order a payment was for and who declared it, signed by the payer and bound
+does not keep: which order a payment was for and which key declared it, signed by the payer and bound
 to one specific SPL transfer. Anyone can check it against Solana with a public RPC and nothing
 else from us.
 

@@ -29,7 +29,7 @@ const { ok } = await verifyReceipt(receipt);
 | `verifyDecision(doc, { record })` | Format, hash and payer signature of a decision receipt. Nothing on-chain to check: a refusal leaves nothing there. |
 | `verifyReceipt(doc)` | The chain verifier (`../verify-svm-core.mjs`), the same code the CLI and the browser run. |
 
-The receipt adds what the chain does not keep: who declared the payment and what it was for. It
+The receipt adds what the chain does not keep: which key declared the payment and what it was for. It
 does not prove delivery. Format: `../../docs/payment-binding-v1.md`.
 
 ## Tests

@@ -1,6 +1,6 @@
 // What the chain alone shows about a Solana transaction: the token transfers in it (from, to,
 // amount, mint), its slot and time, and any Memo. Read-only, straight from a public RPC in the
-// visitor's browser. No receipt is made up here: a receipt is what adds who declared the payment
+// visitor's browser. No receipt is made up here: a receipt is what adds which key declared the payment
 // and what it was for.
 
 export const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";

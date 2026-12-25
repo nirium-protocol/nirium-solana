@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "../Link";
 import { usePrefs } from "../Prefs";
 import { DOCS, EXAMPLES_URL, type Block, type Docs, type Example } from "@/lib/docs.ts";
 

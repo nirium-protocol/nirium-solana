@@ -84,7 +84,7 @@ const en: Docs = {
       { note: "The policy protects you from a wrong or overpriced payment. It does not protect you from code that already has your key." },
     ] },
     { id: "receipt", title: "What a receipt says", blocks: [
-      { p: "The chain already has who paid whom, how much and when. The receipt adds what the chain does not keep: what the payment was for and who declared it. It is a JSON file you store wherever you want." },
+      { p: "The chain already has who paid whom, how much and when. The receipt adds what the chain does not keep: what the payment was for and which key declared it. It is a JSON file you store wherever you want." },
       { table: { head: ["Part", "What it holds"], rows: [
         ["`record.payment`", "The exact transfer: transaction, position, token, amount, from and to"],
         ["`record.purpose`", "Your order reference and an optional note"],
@@ -194,7 +194,7 @@ const es: Docs = {
       { note: "La política te protege de un pago equivocado o demasiado caro. No te protege de un código que ya tiene tu llave." },
     ] },
     { id: "receipt", title: "Qué dice un recibo", blocks: [
-      { p: "La red ya guarda quién le pagó a quién, cuánto y cuándo. El recibo agrega lo que la red no guarda: para qué fue el pago y quién lo declaró. Es un archivo JSON que guardas donde quieras." },
+      { p: "La red ya guarda quién le pagó a quién, cuánto y cuándo. El recibo agrega lo que la red no guarda: para qué fue el pago y qué llave lo declaró. Es un archivo JSON que guardas donde quieras." },
       { table: { head: ["Parte", "Qué guarda"], rows: [
         ["`record.payment`", "La transferencia exacta: transacción, posición, token, monto, de quién y para quién"],
         ["`record.purpose`", "Tu referencia de pedido y una nota opcional"],

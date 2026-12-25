@@ -2,7 +2,7 @@
 // Under a decision receipt that checks out: did that payment settle anyway? It reads the payer's
 // history from the visitor's browser and always says which range it read.
 import { useState } from "react";
-import Link from "next/link";
+import Link from "../Link";
 import { checkDecisionOnLedger, type LedgerAnswer } from "nirium-solana/ledger";
 import { usePrefs } from "../Prefs";
 import { AFTER_TEXT } from "@/lib/after-text.ts";

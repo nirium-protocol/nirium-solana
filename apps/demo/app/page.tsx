@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "./Link";
 import pkg from "nirium-solana/package.json";
 import { usePrefs } from "./Prefs";
 import { HeroArt, Ribbon } from "./Fx";
