@@ -40,12 +40,13 @@ const clone = (d) => JSON.parse(JSON.stringify(d));
 const failing = (res) => res.checks.filter((c) => !c.ok).map((c) => c.name).sort();
 
 // A fetch that answers getGenesisHash and getTransaction from the recording (or a copy of it).
-async function withRecordedRpc(fn, rec = recorded) {
+async function withRecordedRpc(fn, rec = recorded, answers = {}) {
   const real = globalThis.fetch;
   globalThis.fetch = async (_url, init) => {
     const { method, params } = JSON.parse(init.body);
     let result;
-    if (method === "getGenesisHash") result = rec.genesis;
+    if (method in answers) result = answers[method](params);
+    else if (method === "getGenesisHash") result = rec.genesis;
     else if (method === "getTransaction") result = params[0] === rec.tx.transaction.signatures[0] ? rec.tx : null;
     else throw new Error(`unexpected RPC method ${method}`);
     return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result }), { headers: { "content-type": "application/json" } });
@@ -234,6 +235,27 @@ test("each value has one way to be written: anything else is not a payment recei
     await assert.rejects(withRecordedRpc(() => verifyBinding(d)), /record\.payment|unsupported network/, name);
   }
   for (const code of ["constructor", ["PAYTO_MISMATCH"]]) assert.match(decisionCodeProblem("DENY", code), /unknown decision\.code/);
+});
+
+test("a check the node left without an answer is marked as unknown, never the ones it did answer", async () => {
+  const run = (answers, d = clone(selftest)) => withRecordedRpc(() => verifyBinding(d), recorded, answers);
+  const marked = (r) => { assert.equal(r.ok, false); return r.checks.filter((c) => !c.ok).map((c) => [c.name, c.unknown]); };
+  const FOUND = "tx found and finalized", without = (cut) => ({ getTransaction: () => { const tx = clone(recorded.tx); cut(tx, tx.transaction.message.instructions); return tx; } });
+
+  assert.deepEqual(marked(await run({ getTransaction: () => { throw new Error("fetch failed"); } })), [[FOUND, "rpc"]]);
+  assert.deepEqual(marked(await run({ getTransaction: ([, o]) => (o.commitment === "confirmed" ? recorded.tx : null) })), [[FOUND, "pending"]]);
+  assert.deepEqual(marked(await run({ getTransaction: () => null, getFirstAvailableBlock: () => 400 })), [[FOUND, "missing"]]);
+  assert.deepEqual(marked(await run({ getTransaction: () => null, getFirstAvailableBlock: () => 0 })), [[FOUND, undefined]], "a node with the whole history can say no");
+  assert.deepEqual(marked(await run(without((tx) => { tx.meta = null; }))).map(([, u]) => u), ["partial", "partial"]);
+  assert.deepEqual(marked(await run(without((tx) => { delete tx.meta.preTokenBalances; }))), [["destination balance delta == payment.amount", "partial"]]);
+  assert.deepEqual(marked(await run(without((tx, ixs) => { delete ixs[2].parsed; }))), [["ix 2 is transferChecked", "partial"]]);
+  assert.deepEqual(marked(await run(without((tx, ixs) => { delete ixs.at(-1).parsed; }))), [["Memo text == x402.nonce", "partial"]]);
+
+  // What the chain or the document does contradict keeps its plain "no", also when the node fails.
+  assert.deepEqual(marked(await run(without((tx) => { tx.meta.err = { InstructionError: [2, "Custom"] }; }))), [["tx meta.err == null", undefined]]);
+  const words = clone(selftest);
+  words.agent.statement = "getTransaction: RPC error HTTP 429 (transport, not a verdict on the binding)";
+  assert.ok(marked(await run({}, words)).every(([, u]) => u === undefined));
 });
 
 test("browser-safe: the core and receipt modules use nothing Node-only, and load with browser exports", () => {

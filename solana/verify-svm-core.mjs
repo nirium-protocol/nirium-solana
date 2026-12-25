@@ -449,11 +449,15 @@ export function verifyBindingDocument(doc, { requireSig = true, sellerReceipt, r
 
 /**
  * Full check of a payment receipt: the document (verifyBindingDocument) and the transaction on chain.
+ * A check that failed only because the chain could not be read in full also carries `unknown`: "rpc" (the
+ * node did not answer), "pending" (not finalized yet), "missing" (this node does not have the transaction
+ * and does not keep the whole history) or "partial" (it left part of the transaction out). `ok` is false
+ * all the same; when every failed check has it, nothing says that the receipt is wrong.
  * @param {object} [o] { requireSig = true, requirePq = false, rpc, txOverride, sellerReceipt, responseBody }
  */
 export async function verifyBinding(doc, { requireSig = true, requirePq = false, rpc, txOverride, sellerReceipt, responseBody } = {}) {
   const checks = [];
-  const add = (name, ok, detail = "") => checks.push({ name, ok: !!ok, detail });
+  const add = (name, ok, detail = "", unknown = null) => checks.push({ name, ok: !!ok, detail, ...(!ok && unknown ? { unknown } : {}) });
 
   const parsed = parseBinding(doc);
   const { p, net, isX402 } = parsed;
@@ -471,17 +475,20 @@ export async function verifyBinding(doc, { requireSig = true, requirePq = false,
       tx = await getTx(rpcUrl, p.tx, "finalized");
       if (!tx) {
         const conf = await getTx(rpcUrl, p.tx, "confirmed");
-        add("tx found and finalized", false, conf ? "PENDING: confirmed but not finalized yet, retry later" : "not found on this network");
+        // Only a node that keeps the chain from its first block can say that a transaction is not there.
+        const whole = !conf && (await rpcCall(rpcUrl, "getFirstAvailableBlock", [])) === 0;
+        add("tx found and finalized", false, conf ? "PENDING: confirmed but not finalized yet, retry later" : whole ? "not found on this network" : "not found by this node, which does not keep the whole history",
+          conf ? "pending" : whole ? null : "missing");
       }
     } catch (e) {
-      add("tx found and finalized", false, e.message);
+      add("tx found and finalized", false, e.message, "rpc");
       tx = null;
     }
   }
 
   if (tx) {
     add("tx found and finalized", true, `slot=${tx.slot} blockTime=${tx.blockTime ? new Date(tx.blockTime * 1000).toISOString() : "n/a"}`);
-    add("tx meta.err == null", tx.meta && tx.meta.err === null, `err=${JSON.stringify(tx.meta?.err)}`);
+    add("tx meta.err == null", tx.meta && tx.meta.err === null, `err=${JSON.stringify(tx.meta?.err)}`, tx.meta?.err === undefined && "partial");
     const ver = tx.version === undefined ? "legacy" : tx.version;
     if (p.locator.txVersion !== undefined) {
       add("locator.txVersion == tx version", p.locator.txVersion === ver, `record=${p.locator.txVersion} tx=${ver}`);
@@ -497,7 +504,7 @@ export async function verifyBinding(doc, { requireSig = true, requirePq = false,
       const progOk = ix.programId === TOKEN_PROGRAM || ix.programId === TOKEN_2022_PROGRAM;
       add(`ix ${idx} program is Token or Token-2022`, progOk, `program=${ix.programId}`);
       const isTc = ix.parsed?.type === "transferChecked";
-      add(`ix ${idx} is transferChecked`, progOk && isTc, `type=${ix.parsed?.type ?? "unparsed"}`);
+      add(`ix ${idx} is transferChecked`, progOk && isTc, `type=${ix.parsed?.type ?? "unparsed"}`, progOk && !ix.parsed && "partial");
       if (progOk && isTc) {
         const info = ix.parsed.info;
         add("transfer.mint == payment.asset", info.mint === p.asset, `ix=${info.mint}`);
@@ -516,23 +523,24 @@ export async function verifyBinding(doc, { requireSig = true, requirePq = false,
         const post = tx.meta?.postTokenBalances?.find((b) => b.accountIndex === keyIdx && b.mint === info.mint);
         const delta = post ? BigInt(post.uiTokenAmount.amount) - BigInt(pre?.uiTokenAmount.amount ?? "0") : null;
         add("destination balance delta == payment.amount", delta !== null && delta === BigInt(p.amount),
-          `delta=${delta}`);
+          `delta=${delta}`, !(tx.meta?.preTokenBalances && tx.meta.postTokenBalances) && "partial");
       }
     }
 
     const memos = ixs.filter((i) => i.programId === MEMO_PROGRAM);
     const memoText = (i) => (typeof i.parsed === "string" ? i.parsed : null);
+    const memoUnread = memos.length === 1 && memoText(memos[0]) === null && "partial";
     if (isX402) {
       add("exactly one top-level Memo ix", memos.length === 1, `found ${memos.length}`);
       add("Memo text == x402.nonce", memos.length === 1 && memoText(memos[0]) === p.x402.nonce,
-        `memo=${JSON.stringify(memos.map(memoText))} record=${JSON.stringify(p.x402.nonce)}`);
+        `memo=${JSON.stringify(memos.map(memoText))} record=${JSON.stringify(p.x402.nonce)}`, memoUnread);
     } else if (p.memo === null) {
       add("no top-level Memo ix (payment.memo is null)", memos.length === 0,
         `found ${memos.length}: ${JSON.stringify(memos.map(memoText))}`);
     } else {
       add("exactly one top-level Memo ix", memos.length === 1, `found ${memos.length}`);
       add("Memo text == payment.memo", memos.length === 1 && memoText(memos[0]) === p.memo,
-        `memo=${JSON.stringify(memos.map(memoText))} record=${JSON.stringify(p.memo)}`);
+        `memo=${JSON.stringify(memos.map(memoText))} record=${JSON.stringify(p.memo)}`, memoUnread);
     }
   }
 
@@ -546,13 +554,13 @@ export async function verifyBinding(doc, { requireSig = true, requirePq = false,
     add("pq: ML-DSA-44 signature over nirium-audit-v1:<content_sha256>", sig.ok, sig.error ?? "");
     const name = "pq: key registered by payment.from before the payment";
     if (!PQ_REGISTRY[p.network]) add(name, false, `no Know Your Quantum registry on ${p.network} yet`);
-    else if (!tx) add(name, false, "NOT checked: the payment was not found");
+    else if (!tx) add(name, false, "NOT checked: the payment was not found", "missing");
     else if (sig.ok) {
       try {
         const r = await checkPqRegistration((m, params) => rpcCall(rpcUrl, m, params), p.network, p.from, doc.pq.key, tx.slot);
         add(name, r.status === "registered-before",
           `${r.status} record=${r.record}${r.slot !== undefined ? ` slot=${r.slot} payment slot=${tx.slot}` : ""}${r.error ? ` (${r.error})` : ""}`);
-      } catch (e) { add(name, false, e.message); }
+      } catch (e) { add(name, false, e.message, "rpc"); }
     }
   }
   // Nirium's Stellar receipts may carry a third signature, `slh`. This verifier does not check it,
