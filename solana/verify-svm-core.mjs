@@ -52,7 +52,7 @@
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
-import { address, getAddressEncoder, getProgramDerivedAddress } from "@solana/kit";
+import { address, getAddressEncoder, getProgramDerivedAddress, isAddress, isSignature } from "@solana/kit";
 import { PQ_REGISTRY, checkPqRegistration, verifyPqSignature } from "./verify-svm-pq.mjs";
 
 export const VERSION = "nirium-payment-binding-v1";
@@ -65,8 +65,10 @@ export const MEMO_PROGRAM = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 /** The first Memo program: some wallets still write with it, and a node lists its text like the other one's. */
 export const MEMO_V1_PROGRAM = "Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo";
 
-// Same mints as DEFAULT_ASSETS in @x402/svm 2.32.0.
+// Same mints as DEFAULT_ASSETS in @x402/svm 2.32.0. No prototype: the name looked up comes from a
+// receipt, and "constructor" is not a network.
 export const NETWORKS = {
+  __proto__: null,
   "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp": {
     rpc: "https://api.mainnet-beta.solana.com",
     usdc: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
@@ -122,6 +124,11 @@ export const sha256Hex = (bytes) => bytesToHex(sha256(bytes));
 
 const HEX64_RE = /^[0-9a-f]{64}$/;
 const isStr = (v) => typeof v === "string" && v.length > 0;
+// One way to write each value: "010000" or [10000] would show one thing and compare as another.
+const isAmount = (v) => typeof v === "string" && /^(0|[1-9]\d*)$/.test(v);
+const isIndex = (v) => Number.isSafeInteger(v) && v >= 0;
+const isWallet = (v) => typeof v === "string" && isAddress(v);
+const isTxId = (v) => { try { return typeof v === "string" && isSignature(v); } catch { return false; } };
 
 // §2. One id for one payment attempt, shared by the decision receipt and the payment receipt.
 export const ATTEMPT_FIELDS = Object.freeze(["amount", "asset", "from", "network", "nonce", "resource", "to"]);
@@ -141,6 +148,7 @@ export function paymentAttemptOf(p) {
 
 // §3. Refusal codes for a decision receipt: closed list, each with its outcome and evidence class.
 export const DECISION_CODES = Object.freeze({
+  __proto__: null,
   ASSET_NOT_ALLOWED: Object.freeze({ outcomes: ["DENY"], evidence: "policy" }),
   PAYTO_NOT_ALLOWED: Object.freeze({ outcomes: ["DENY"], evidence: "policy" }),
   PAYTO_MISMATCH: Object.freeze({ outcomes: ["DENY"], evidence: "external" }),
@@ -157,7 +165,7 @@ const isPlain = (o) => o !== null && typeof o === "object" && !Array.isArray(o);
 /** Why a decision's code/evidence pair is malformed, or null when it is fine. Used by producer and verifier. */
 export function decisionCodeProblem(outcome, code, evidence) {
   if (code === undefined) return evidence === undefined ? null : "decision.evidence without decision.code";
-  const spec = DECISION_CODES[code];
+  const spec = typeof code === "string" ? DECISION_CODES[code] : undefined;
   if (!spec) return `unknown decision.code ${JSON.stringify(code)}`;
   if (!spec.outcomes.includes(outcome)) return `decision.code ${code} does not go with outcome ${outcome}`;
   if (code !== "PAYTO_MISMATCH") return evidence === undefined ? null : `decision.evidence only goes with PAYTO_MISMATCH, not ${code}`;
@@ -167,6 +175,16 @@ export function decisionCodeProblem(outcome, code, evidence) {
   if (!ISO_UTC_RE.test(String(evidence.fetchedAt)) || Number.isNaN(Date.parse(evidence.fetchedAt))) return "decision.evidence.fetchedAt must be an ISO-8601 UTC time";
   if (!HOST_RE.test(String(evidence.host))) return "decision.evidence.host must be a lowercase host name";
   if (evidence.source !== "dns" && evidence.source !== "site") return "decision.evidence.source must be dns or site";
+  return null;
+}
+
+/** Why a decision's record.intent cannot be read as one payment, or null when it can. */
+export function intentProblem(i) {
+  if (!isPlain(i)) return "record.intent is missing";
+  if (!isAmount(i.amount)) return "intent.amount must be a decimal string of base units";
+  for (const k of ["asset", "from", "to"]) if (!isWallet(i[k])) return `intent.${k} must be a Solana address`;
+  for (const k of ["nonce", "resource"]) if (typeof i[k] !== "string") return `intent.${k} must be text`;
+  if (i.asset === NETWORKS[i.network]?.usdc ? i.decimals !== 6 : !isIndex(i.decimals) || i.decimals > 255) return "intent.decimals are not the ones of intent.asset";
   return null;
 }
 
@@ -352,17 +370,20 @@ function parseBinding(doc) {
   for (const k of ["amount", "asset", "from", "to", "tx", "network"]) {
     if (p[k] === undefined || p[k] === null || p[k] === "") throw new Error(`missing record.payment.${k}`);
   }
-  if (!p.locator || !Number.isInteger(p.locator.index)) throw new Error("missing or non-integer record.payment.locator.index");
+  for (const k of ["asset", "from", "to"]) if (!isWallet(p[k])) throw new Error(`record.payment.${k} must be a Solana address`);
+  if (!isTxId(p.tx)) throw new Error("record.payment.tx must be a transaction signature");
+  if (!p.locator || !isIndex(p.locator.index)) throw new Error("missing or non-integer record.payment.locator.index");
   // x402 receipt: the Memo is the x402 nonce. Direct receipt: `memo` states the Memo (or null).
   const isX402 = p.x402 !== undefined;
   if (isX402) {
     if (typeof p.x402?.nonce !== "string") throw new Error("missing record.payment.x402.nonce");
+    if (p.x402.resource !== undefined && typeof p.x402.resource !== "string") throw new Error("record.payment.x402.resource must be text");
     if (Object.hasOwn(p, "memo")) throw new Error("record.payment has both x402 and memo; an x402 receipt keeps its Memo in x402.nonce");
   } else if (!Object.hasOwn(p, "memo") || (p.memo !== null && typeof p.memo !== "string")) {
     throw new Error("missing record.payment.x402 (x402 payment) or record.payment.memo (direct transfer: the Memo text, or null when the tx has no Memo)");
   }
-  if (typeof p.amount !== "string" || !/^[0-9]+$/.test(p.amount)) throw new Error("record.payment.amount must be a decimal string of base units");
-  const net = NETWORKS[p.network];
+  if (!isAmount(p.amount)) throw new Error("record.payment.amount must be a decimal string of base units");
+  const net = typeof p.network === "string" ? NETWORKS[p.network] : undefined;
   if (!net) throw new Error(`unsupported network ${p.network}`);
   return { p, net, isX402 };
 }

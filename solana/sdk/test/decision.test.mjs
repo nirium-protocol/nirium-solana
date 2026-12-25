@@ -12,7 +12,7 @@ import {
   x402Serve, createX402Fetch, createRulesPolicy, X402PolicyError, DEVNET,
   bindDecision, verifyDecision, decisionRecord, collectDecisions, DECISION_VERSION,
 } from "../index.mjs";
-import { attemptOf } from "../../verify-svm-core.mjs";
+import { attemptOf, bytesToBase64, contentSha256, STATEMENT_PREFIX } from "../../verify-svm-core.mjs";
 
 const USDC = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
 const TOKEN = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
@@ -136,6 +136,32 @@ test("an edited decision, an altered signature or a key that is not the payer fa
   const badSig = structuredClone(doc); badSig.agent.signature = badSig.agent.signature.replace(/^./, (c) => (c === "A" ? "B" : "A"));
   assert.equal((await verifyDecision(badSig)).ok, false);
   await assert.rejects(bindDecision(records[0], { signer: other, ref: "x" }), /is not the payer/);
+});
+
+test("a decision signed over terms that do not read as one payment does not verify", async () => {
+  const { records } = await attempt({ maxAmount: "5000" }, "order-odd");
+  const { doc } = await bindDecision(records[0], { signer: payer, ref: "order-odd" });
+  const signed = async (change) => {
+    const record = structuredClone(doc.record);
+    change(record);
+    const content_sha256 = contentSha256(record), statement = STATEMENT_PREFIX + content_sha256;
+    const [dict] = await payer.signMessages([{ content: new TextEncoder().encode(statement), signatures: {} }]);
+    return { ...doc, content_sha256, record, agent: { ...doc.agent, statement, signature: bytesToBase64(dict[payer.address]) } };
+  };
+  assert.equal((await verifyDecision(await signed(() => {}))).ok, true);
+  const odd = {
+    amount: ["010000", "10000 ", "1e4", 10000, ["10000"], null], decimals: [2, "6", 5.5, null], to: [`${payTo} `, [String(payTo)], {}],
+    asset: ["USDC", null], nonce: [7, ["order-odd"], null], resource: [{}, null],
+  };
+  for (const [field, values] of Object.entries(odd)) for (const value of values) {
+    const v = await verifyDecision(await signed((r) => { r.intent[field] = value; delete r.intent.attempt; }));
+    assert.deepEqual(v.checks.filter((c) => !c.ok).map((c) => c.name), ["record.intent reads as one payment (amount, decimals, addresses, reference)"], `${field}=${JSON.stringify(value)}`);
+  }
+  // A code that is only the name of something every object has is not a code, and does not throw.
+  const v = await verifyDecision(await signed((r) => { r.decision.code = "constructor"; }));
+  assert.equal(v.ok, false);
+  // Another token keeps its own decimals.
+  assert.equal((await verifyDecision(await signed((r) => { r.intent.asset = String(payTo); r.intent.decimals = 9; delete r.intent.attempt; }))).ok, true);
 });
 
 test("a pq or slh field on a decision receipt fails instead of passing unchecked", async () => {

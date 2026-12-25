@@ -13,7 +13,7 @@ import { createHash, createPublicKey, generateKeyPairSync, randomBytes, sign, ve
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { getAddressDecoder, getAddressEncoder, address } from "@solana/kit";
 import {
-  canonicalize, contentSha256, ed25519Valid, base64ToBytes, bytesToBase64, verifyBinding, STATEMENT_PREFIX,
+  canonicalize, contentSha256, ed25519Valid, base64ToBytes, bytesToBase64, verifyBinding, verifyBindingDocument, decisionCodeProblem, STATEMENT_PREFIX,
 } from "../verify-svm-core.mjs";
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
@@ -214,6 +214,26 @@ test("direct transfer (no x402): the receipt states the Memo, or null when the t
   const undef = direct(nonce); undef.record.payment.memo = undefined;
   await assert.rejects(run(both), /both x402 and memo/);
   for (const d of [neither, notText, undef]) await assert.rejects(run(d), /record\.payment\.memo/);
+});
+
+test("each value has one way to be written: anything else is not a payment receipt", async () => {
+  const p = selftest.record.payment;
+  const odd = {
+    amount: ["010000", "10000 ", "0x2710", "1e4", "+10000", "-1", "", 10000, ["10000"], true, null, {}],
+    from: [[p.from], `${p.from} `, "abc", 7, {}], to: [[p.to], "abc", {}], asset: [[p.asset], "USDC", {}],
+    tx: [[p.tx], `${p.tx} `, p.tx.slice(0, 40), {}], network: [[p.network], "constructor", "__proto__", "toString", {}],
+    locator: [{ ...p.locator, index: "2" }, { ...p.locator, index: [2] }, { ...p.locator, index: -1 }, { ...p.locator, index: 2.5 }, { ...p.locator, index: 1e300 }, null],
+    x402: [{ ...p.x402, nonce: 7 }, { ...p.x402, resource: { a: 1 } }, null],
+  };
+  for (const [field, values] of Object.entries(odd)) for (const value of values) {
+    const d = clone(selftest);
+    d.record.payment[field] = value;
+    const name = `${field}=${JSON.stringify(value)}`;
+    const r = verifyBindingDocument(d);
+    assert.deepEqual([r.ok, failing(r)], [false, ["document is well-formed"]], name);
+    await assert.rejects(withRecordedRpc(() => verifyBinding(d)), /record\.payment|unsupported network/, name);
+  }
+  for (const code of ["constructor", ["PAYTO_MISMATCH"]]) assert.match(decisionCodeProblem("DENY", code), /unknown decision\.code/);
 });
 
 test("browser-safe: the core and receipt modules use nothing Node-only, and load with browser exports", () => {

@@ -105,7 +105,7 @@ test("pq signature: valid, and each malformed or altered block fails without thr
 // A whole receipt through verifyBinding, with a fake RPC for genesis and the registry.
 const doc = (extra) => ({
   version: "nirium-payment-binding-v1", content_sha256: HASH, network: DEVNET, ...extra,
-  record: { payment: { amount: "1", asset: "a", decimals: 6, from: owner.address, to: owner.address, tx: "t", network: extra?.network ?? DEVNET, locator: { index: 0, kind: "svm-top-level-ix" }, memo: null } },
+  record: { payment: { amount: "1", asset: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", decimals: 6, from: owner.address, to: owner.address, tx: "1".repeat(64), network: extra?.network ?? DEVNET, locator: { index: 0, kind: "svm-top-level-ix" }, memo: null } },
 });
 const TX = { slot: 200, meta: { err: null }, version: 0, transaction: { message: { instructions: [], accountKeys: [] } } };
 async function pqChecks(d, opts = {}) {

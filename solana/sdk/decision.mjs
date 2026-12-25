@@ -6,7 +6,7 @@
 
 import {
   canonicalize, contentSha256, ed25519Valid, bytesToBase64, STATEMENT_PREFIX,
-  attemptOf, decisionCodeProblem, decisionExtensionChecks, DECISION_CODES,
+  attemptOf, decisionCodeProblem, decisionExtensionChecks, intentProblem, DECISION_CODES,
 } from "../verify-svm-core.mjs";
 
 export { DECISION_CODES };
@@ -94,8 +94,8 @@ export async function verifyDecision(doc, { record: heldRecord } = {}) {
   // is not part of this format, so a document carrying one fails instead of showing a signature that
   // nothing checked next to a passing result.
   for (const k of ["pq", "slh"]) if (k in d) check(`no ${k} field (nirium-decision-v1 does not check it)`, false, `${k} present`);
-  check("network is a Solana CAIP-2 id", SOLANA_NETWORK.test(String(d.network)), String(d.network));
-  check("content_sha256 is 64 hex", HEX64.test(String(d.content_sha256)));
+  check("network is a Solana CAIP-2 id", typeof d.network === "string" && SOLANA_NETWORK.test(d.network), String(d.network));
+  check("content_sha256 is 64 hex", typeof d.content_sha256 === "string" && HEX64.test(d.content_sha256));
   const record = d.record ?? heldRecord;
   if (record) {
     let canon;
@@ -104,6 +104,8 @@ export async function verifyDecision(doc, { record: heldRecord } = {}) {
       d.record ? undefined : "record held by the verifier (hash-only document)");
     check("decision.outcome is a known outcome", DECISION_OUTCOMES.includes(record?.decision?.outcome), String(record?.decision?.outcome));
     check("record.intent.network == network", record?.intent?.network === d.network);
+    const problem = intentProblem(record.intent);
+    check("record.intent reads as one payment (amount, decimals, addresses, reference)", problem === null, problem ?? undefined);
     // Extensions (docs/receipt-extensions-v1.md): intent.attempt, decision.code, decision.evidence.
     for (const c of decisionExtensionChecks(record)) check(c.name, c.ok, c.detail || undefined);
   }
