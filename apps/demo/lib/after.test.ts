@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { paymentState, readSide, rpcFor } from "./after.ts";
+import { headline, paymentState, readSide, rpcFor } from "./after.ts";
 import { AFTER_TEXT } from "./after-text.ts";
 import { DEV_TEXT } from "./dev-text.ts";
 import { EXAMPLES } from "./docs.ts";
@@ -21,6 +21,7 @@ test("each box takes its own receipt and says what is wrong with anything else",
   assert.equal(await problem(" ", "payment"), "empty");
   assert.equal(await problem("{ not json", "payment"), "unreadable");
   assert.equal(await problem(paid.record.payment.tx, "payment"), "unreadable");
+  assert.equal(await problem(JSON.stringify(paid).replace('"amount":', '"amount":"1","amount":'), "payment"), "unreadable");
   const { record, ...hashOnly } = deny;
   assert.equal(await problem(JSON.stringify(hashOnly), "decision"), "hash-only");
   assert.equal(await problem(JSON.stringify({ ...hashOnly, network: "eip155:43113" }), "decision"), "foreign");
@@ -44,6 +45,18 @@ test("a payment nobody could read on Solana is unread; an altered one is invalid
   assert.equal(paymentState(paid, answer(false, false, [{ name: "tx meta.err == null", ok: false, detail: "" }])), "invalid");
   // The transfer was read and only the registry of the second signature did not answer.
   assert.equal(paymentState(paid, { payment: { ok: false, checks: [{ name: "pq: key registered by payment.from before the payment", ok: false, detail: "", unknown: "rpc" }] }, tx: { read: true } } as unknown as Comparison), "unread");
+});
+
+test("a receipt that does not check out comes before anything it states", () => {
+  const c = (ok: boolean, relation: string, differs: string[] = []) => ({ decision: { ok, checks: [] }, relation, differs }) as unknown as Comparison;
+  assert.equal(headline(c(true, "same_attempt"), "valid"), "same_attempt");
+  assert.equal(headline(c(true, "same_attempt"), "unread"), "unread");
+  assert.equal(headline(c(true, "same_attempt"), "invalid"), "payment-bad");
+  assert.equal(headline(c(true, "same_attempt", ["amount"]), "invalid"), "changed");
+  assert.equal(headline(c(true, "same_reference", ["amount"]), "valid"), "same_reference");
+  assert.equal(headline(c(true, "unrelated"), "valid"), "unrelated");
+  // A decision nobody signed: "same payment" and "the policy said no" are not said.
+  for (const relation of ["same_attempt", "same_reference", "unrelated"]) for (const p of ["valid", "invalid", "unread"] as const) assert.equal(headline(c(false, relation), p), "decision-bad");
 });
 
 test("both languages say the same things, and the build page only shows files the docs have", () => {

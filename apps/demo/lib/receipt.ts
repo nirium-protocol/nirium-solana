@@ -2,7 +2,7 @@
 // receipt the visitor pasted, and sorts the result for the page. Nothing leaves the browser except
 // the RPC calls the verifier makes to the receipt's own network.
 
-import { verifyBinding, verifyBindingDocument, type Check } from "nirium-solana/verify";
+import { parseReceiptJson, verifyBinding, verifyBindingDocument, type Check } from "nirium-solana/verify";
 import { extractCid } from "./ipfs.ts";
 import { NETWORKS, MAINNET, extractSignature, rpcFailureOf, type RpcFailure } from "./chain.ts";
 
@@ -12,18 +12,14 @@ export type Input =
   | { kind: "signature"; signature: string }
   | { kind: "cid"; cid: string }
   | { kind: "foreign"; family: "stellar" | "evm" }
-  | { kind: "invalid"; reason: "not-json" | "not-a-receipt" | "unknown-network" | "unrecognized" };
+  | { kind: "invalid"; reason: "not-json" | "two-readings" | "not-a-receipt" | "unknown-network" | "unrecognized" };
 
 /** Decides what was pasted: a CID (or gateway URL), a transaction signature, or a receipt. The
  *  network comes from the receipt itself, never from the page. */
 export function classify(text: string): Input {
   const t = text.trim();
   if (!t) return { kind: "invalid", reason: "unrecognized" };
-  if (t.startsWith("{")) {
-    let doc: any;
-    try { doc = JSON.parse(t); } catch { return { kind: "invalid", reason: "not-json" }; }
-    return classifyDoc(doc);
-  }
+  if (t.startsWith("{")) return classifyJson(t);
   const cid = extractCid(t);
   if (cid) return { kind: "cid", cid };
   const signature = extractSignature(t);
@@ -32,16 +28,26 @@ export function classify(text: string): Input {
   return { kind: "invalid", reason: "unrecognized" };
 }
 
+/** A receipt as text. A repeated key is refused: this page would show one value and another program the other. */
+export function classifyJson(text: string): Input {
+  let doc: any;
+  try { doc = parseReceiptJson(text); }
+  catch (e) { return { kind: "invalid", reason: e instanceof SyntaxError ? "not-json" : "two-readings" }; }
+  return classifyDoc(doc);
+}
+
 /** A parsed document: a receipt for this page's networks, one for another network, or neither. */
 export function classifyDoc(doc: any): Input {
-  const network = doc?.record?.payment?.network ?? doc?.network;
+  const decision = doc?.version === "nirium-decision-v1";
+  const network = decision ? doc.network : doc?.record?.payment?.network ?? doc?.network;
+  const known = typeof network === "string" && !!NETWORKS[network];
   if (typeof network === "string" && network.startsWith("stellar:")) return { kind: "foreign", family: "stellar" };
   if (typeof network === "string" && network.startsWith("eip155:")) return { kind: "foreign", family: "evm" };
   // A decision receipt (what the payer's pre-sign policy decided, refusals included) has no
   // transfer to bind to: it is checked by its hash and the payer's signature.
-  if (doc?.version === "nirium-decision-v1") return NETWORKS[network] ? { kind: "decision", doc, network } : { kind: "invalid", reason: "unknown-network" };
+  if (decision) return known ? { kind: "decision", doc, network } : { kind: "invalid", reason: "unknown-network" };
   if (typeof doc?.record?.payment?.network !== "string") return { kind: "invalid", reason: "not-a-receipt" };
-  if (!NETWORKS[network]) return { kind: "invalid", reason: "unknown-network" };
+  if (!known) return { kind: "invalid", reason: "unknown-network" };
   return { kind: "receipt", doc, network };
 }
 

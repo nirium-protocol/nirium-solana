@@ -133,6 +133,7 @@ const en = {
   badInput: "This does not read as a receipt:",
   invalidInput: {
     "not-json": "This starts like JSON but does not parse.",
+    "two-readings": "This file repeats a field, or has a number too big to be read, so two programs could show different things. Ask for the original.",
     "not-a-receipt": "This JSON has no record.payment.network, so it is not a receipt.",
     "unknown-network": "This receipt is not for Solana devnet or mainnet.",
     unrecognized: "Paste a CID, a Solana transaction signature or a receipt (JSON).",
@@ -321,6 +322,7 @@ const es: typeof en = {
   badInput: "Esto no se lee como un recibo:",
   invalidInput: {
     "not-json": "Empieza como JSON pero no se puede leer.",
+    "two-readings": "Este archivo repite un campo, o trae un número demasiado grande para leerse, así que dos programas podrían mostrar cosas distintas. Pide el original.",
     "not-a-receipt": "Este JSON no tiene record.payment.network, así que no es un recibo.",
     "unknown-network": "Este recibo no es de devnet ni de mainnet de Solana.",
     unrecognized: "Pega un CID, una firma de transacción de Solana o un recibo (JSON).",

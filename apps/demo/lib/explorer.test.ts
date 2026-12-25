@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { classify, verifyReceipt, isChainCheck } from "./receipt.ts";
+import { classify, classifyJson, verifyReceipt, isChainCheck } from "./receipt.ts";
 import { asText, readTransaction, formatToken, formatUnits, cleanRpcUrl, rpcFailureOf, DEVNET, MAINNET, NETWORKS } from "./chain.ts";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
@@ -37,6 +37,24 @@ test("classify: the network comes from the receipt, and bad input is named", () 
     assert.deepEqual(classify(JSON.stringify({ record: { payment: { network } } })), { kind: "invalid", reason: "unknown-network" });
     assert.deepEqual(classify(JSON.stringify({ version: "nirium-decision-v1", network })), { kind: "invalid", reason: "unknown-network" });
   }
+});
+
+test("a file that two programs could read differently is refused before any verdict", () => {
+  const text = JSON.stringify(receipt);
+  const twoAmounts = text.replace('"amount":"10000"', '"amount":"990000","amount":"10000"');
+  assert.notEqual(twoAmounts, text);
+  assert.deepEqual(JSON.parse(twoAmounts), receipt);
+  assert.deepEqual(classify(twoAmounts), { kind: "invalid", reason: "two-readings" });
+  assert.deepEqual(classifyJson(twoAmounts), { kind: "invalid", reason: "two-readings" });
+  assert.deepEqual(classify(text.replace('"decimals":6', '"decimals":1e999')), { kind: "invalid", reason: "two-readings" });
+  assert.equal(classifyJson(text).kind, "receipt");
+  for (const other of ["null", "[]", "7", '"text"']) assert.deepEqual(classifyJson(other), { kind: "invalid", reason: "not-a-receipt" });
+});
+
+test("a decision is checked on the network it names, not on one written elsewhere in it", () => {
+  const c = classify(JSON.stringify({ version: "nirium-decision-v1", network: DEVNET, record: { payment: { network: MAINNET } } }));
+  assert.equal(c.kind === "decision" ? c.network : null, DEVNET);
+  assert.deepEqual(classify(JSON.stringify({ version: "nirium-decision-v1", network: [DEVNET] })), { kind: "invalid", reason: "unknown-network" });
 });
 
 test("an amount is shown as USDC only for Circle's mint on that network, whatever decimals a file states", () => {

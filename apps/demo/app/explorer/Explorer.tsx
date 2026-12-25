@@ -14,7 +14,7 @@ import { GROUPS, STORIES, type Group, type Story } from "@/lib/examples.ts";
 import { fromFragment } from "@/lib/sign.ts";
 import heroReceipt from "../../../../evidence/2026-11-27/solana-devnet-market-fly-binding.json" with { type: "json" };
 import { fetchCid, type Attempt } from "@/lib/ipfs.ts";
-import { classify, classifyDoc, verifyReceipt, checkOffline, isChainCheck, reasonKey, FOREIGN_URL, type Verdict } from "@/lib/receipt.ts";
+import { classify, classifyJson, verifyReceipt, type Input, checkOffline, isChainCheck, reasonKey, FOREIGN_URL, type Verdict } from "@/lib/receipt.ts";
 import { DEVNET, MAINNET, MAINNET_BROWSER_RPC, NETWORKS, cleanRpcUrl, explorerTxUrl, asText, formatToken, formatUnits, lookupTransaction, rpcFailureOf, type RpcFailure, type TxView } from "@/lib/chain.ts";
 import type { Check } from "nirium-solana/verify";
 import { verifyDecision } from "nirium-solana/decision";
@@ -31,7 +31,8 @@ type Result =
   | { kind: "foreign"; family: "stellar" | "evm"; cid: string | null }
   | { kind: "mismatch"; cid: string; gateway: string }
   | { kind: "not-found"; cid: string; attempts: Attempt[] }
-  | { kind: "invalid"; reason: "not-json" | "not-a-receipt" | "unknown-network" | "unrecognized" | "bad-link" };
+  | { kind: "unreadable"; message: string }
+  | { kind: "invalid"; reason: Extract<Input, { kind: "invalid" }>["reason"] | "bad-link" };
 
 const short = (s: string) => (s.length > 20 ? `${s.slice(0, 8)}…${s.slice(-8)}` : s);
 const host = (url: string) => url.replace(/^https:\/\//, "");
@@ -55,8 +56,7 @@ export function Explorer() {
   const [group, setGroup] = useState<Group | null>(null);
   const [allShown, setAllShown] = useState(false); // small screens start with six examples
 
-  async function checkDoc(doc: any, source: Source | null, firstEdit?: Edit) {
-    const c = classifyDoc(doc);
+  async function checkDoc(c: Input, source: Source | null, firstEdit?: Edit) {
     if (c.kind === "foreign") return setResult({ kind: "foreign", family: c.family, cid: source?.cid ?? null });
     if (c.kind === "decision") {
       setBusy("checking");
@@ -110,15 +110,13 @@ export function Explorer() {
     if (c.kind === "invalid") return setResult({ kind: "invalid", reason: c.reason });
     if (c.kind === "foreign") return setResult({ kind: "foreign", family: c.family, cid: null });
     try {
-      if (c.kind === "receipt" || c.kind === "decision") return await checkDoc(c.doc, null, firstEdit);
+      if (c.kind === "receipt" || c.kind === "decision") return await checkDoc(c, null, firstEdit);
       if (c.kind === "cid") {
         setBusy("fetching");
         const got = await fetchCid(c.cid);
         if (got.status === "mismatch") return setResult({ kind: "mismatch", cid: c.cid, gateway: got.gateway });
         if (got.status === "not-found") return setResult({ kind: "not-found", cid: c.cid, attempts: got.attempts });
-        let doc: unknown;
-        try { doc = JSON.parse(new TextDecoder().decode(got.bytes)); } catch { return setResult({ kind: "invalid", reason: "not-json" }); }
-        return await checkDoc(doc, { cid: c.cid, gateway: got.gateway, cidCheck: got.cidCheck }, firstEdit);
+        return await checkDoc(classifyJson(new TextDecoder().decode(got.bytes)), { cid: c.cid, gateway: got.gateway, cidCheck: got.cidCheck }, firstEdit);
       }
       setBusy("checking");
       const found: TxView[] = [];
@@ -129,6 +127,9 @@ export function Explorer() {
         catch (e) { error = rpcFailureOf(e) ?? "unreachable"; }
       }
       setResult({ kind: "tx", found, publicMainnet: !rpcUrl, error: found.length ? null : error });
+    } catch (e) {
+      // A file that the checks cannot even read is said so; the page never stays blank.
+      setResult({ kind: "unreadable", message: e instanceof Error ? e.message : "" });
     } finally {
       setBusy(null);
     }
@@ -297,6 +298,7 @@ function ResultView({ result, onEdit, rechecking }: { result: Result; onEdit: (e
   const { lang, t } = usePrefs();
   const w = PAGE_TEXT[lang].verify;
   if (result.kind === "invalid") return <p className="card note">{result.reason === "bad-link" ? w.badLink : t.invalidInput[result.reason]}</p>;
+  if (result.kind === "unreadable") return <p className="card note">{t.badInput} <span className="mono">{result.message}</span></p>;
   if (result.kind === "tx") return <TxResult result={result} />;
   if (result.kind === "foreign") {
     const href = result.family === "stellar" && result.cid ? `${FOREIGN_URL.stellar}?cid=${encodeURIComponent(result.cid)}` : result.family === "evm" && result.cid ? `${FOREIGN_URL.evm}?cid=${encodeURIComponent(result.cid)}` : FOREIGN_URL[result.family];

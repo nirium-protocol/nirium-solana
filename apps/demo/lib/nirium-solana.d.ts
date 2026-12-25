@@ -4,6 +4,8 @@ declare module "nirium-solana/verify" {
   export type Check = { name: string; ok: boolean; detail: string; unknown?: "rpc" | "pending" | "missing" | "partial" };
   export function verifyBinding(doc: unknown, opts?: { requireSig?: boolean; requirePq?: boolean; rpc?: string }): Promise<{ ok: boolean; checks: Check[] }>;
   export function verifyBindingDocument(doc: unknown): { ok: boolean; checks: Check[] };
+  /** JSON.parse that refuses a repeated key (Error) or a number too big to be read (Error). */
+  export function parseReceiptJson(text: string): any;
   export const VERSION: string;
   export const STATEMENT_PREFIX: string;
   export function bytesToBase64(b: Uint8Array): string;
