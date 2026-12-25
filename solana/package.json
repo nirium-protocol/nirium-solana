@@ -60,7 +60,7 @@
   },
   "dependencies": {
     "@noble/curves": "2.4.0",
-    "@noble/hashes": "2.4.0",
+    "@noble/hashes": "2.5.1",
     "@noble/post-quantum": "0.7.1",
     "@solana/kit": "8.6.0",
     "@x402/core": "2.32.0",
