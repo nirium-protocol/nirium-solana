@@ -31,9 +31,10 @@ export function Mechanism({ links, network, purpose, edits, onEdit, rechecking }
       <ol className="wires">
         {links.map((l, i) => {
           const why = l.failed ? reasonKey(l.failed) : null;
+          const state = l.ok === null ? t.incomplete : l.ok ? t.pass : t.fail;
           return (
-            <li key={l.key} className={`wire-row ${l.ok ? "pass" : "fail"}`} style={{ ["--i" as string]: i }}>
-              <span className="sr">{m.srRow.replace("{what}", m.links[l.key]).replace("{receipt}", l.receipt).replace("{chain}", l.chain ?? m.none).replace("{state}", l.ok ? t.pass : t.fail)}</span>
+            <li key={l.key} className={`wire-row ${l.ok === null ? "skip" : l.ok ? "pass" : "fail"}`} style={{ ["--i" as string]: i }}>
+              <span className="sr">{m.srRow.replace("{what}", m.links[l.key]).replace("{receipt}", l.receipt).replace("{chain}", l.chain ?? m.none).replace("{state}", state)}</span>
               <div className="side left" aria-hidden="true"><span className="side-label">{m.links[l.key]}</span><span className="mono side-value">{l.receipt}</span></div>
               <div className="wire" aria-hidden="true">
                 <svg viewBox="0 0 120 24" preserveAspectRatio="none" focusable="false">
@@ -42,7 +43,7 @@ export function Mechanism({ links, network, purpose, edits, onEdit, rechecking }
                     : <><path className="w-line" d="M4 12H50" /><path className="w-line" d="M70 12H116" /><path className="w-gap" d="M53 5l5 14M62 5l5 14" /></>}
                   <circle cx="4" cy="12" r="3.5" /><circle cx="116" cy="12" r="3.5" />
                 </svg>
-                <span className="w-badge">{l.ok ? t.pass : t.fail}</span>
+                <span className="w-badge">{state}</span>
               </div>
               <div className="side right" aria-hidden="true"><span className="side-label">{m.chainLinks[l.key]}</span><span className="mono side-value">{l.chain ?? m.none}</span></div>
               {!l.ok && <p className="wire-why">{why ? t.reasons[why] : m.notChecked}</p>}

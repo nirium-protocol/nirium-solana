@@ -311,13 +311,15 @@ function ResultView({ result, onEdit, rechecking }: { result: Result; onEdit: (e
     </div>
   );
   if (result.kind === "decision") return <DecisionResult result={result} />;
+  // No chain is needed to say no: a receipt that fails on its own is invalid wherever the payment is.
+  const failed = result.kind === "partial" && result.checks.some((c) => !c.ok);
   if (result.kind === "partial") return (
     <div>
       <SourceLine source={result.source} />
-      <p className="verdict incomplete"><Mark ok={null} /> {t.partial}</p>
-      <p>{t.partialLead}</p>
+      <p className={`verdict ${failed ? "invalid" : "incomplete"}`}><Mark ok={failed ? false : null} /> {failed ? t.invalid : t.partial}</p>
+      <p>{failed ? t.invalidLead : t.partialLead}</p>
       <CheckGroup title={t.groupReceipt} checks={result.checks} />
-      <div className="card note"><p>{result.why === "too-old" ? w.tooOld : w.nodeDown}</p><pre className="cmd"><code>{CLI}</code></pre></div>
+      {!failed && <div className="card note"><p>{result.why === "too-old" ? w.tooOld : w.nodeDown}</p><pre className="cmd"><code>{CLI}</code></pre></div>}
     </div>
   );
   const v = result.verdict;
@@ -331,9 +333,9 @@ function ResultView({ result, onEdit, rechecking }: { result: Result; onEdit: (e
   return (
     <div>
       <SourceLine source={result.source} />
-      <p className={`verdict ${v.status}`}><Mark ok={v.status === "valid"} /> {label} <span className="net">{NETWORKS[result.network].name}</span>{result.edits.length > 0 && <span className="net edited">{t.mech.edited}</span>}</p>
+      <p className={`verdict ${v.status}`}><Mark ok={v.status === "incomplete" ? null : v.status === "valid"} /> {label} <span className="net">{NETWORKS[result.network].name}</span>{result.edits.length > 0 && <span className="net edited">{t.mech.edited}</span>}</p>
       <p>{result.edits.length ? t.mech.editedLead : lead}</p>
-      {pq.length > 0 && <p className={`source ${pq.every((c) => c.ok) ? "pass" : "warn"}`}><Mark ok={pq.every((c) => c.ok)} /> {pq.every((c) => c.ok) ? t.pqPass : t.pqFail}</p>}
+      {pq.length > 0 && !pq.some((c) => c.unknown) && <p className={`source ${pq.every((c) => c.ok) ? "pass" : "warn"}`}><Mark ok={pq.every((c) => c.ok)} /> {pq.every((c) => c.ok) ? t.pqPass : t.pqFail}</p>}
       <Mechanism links={links(result.doc, result.tx, v.checks)} network={NETWORKS[result.network].name} purpose={result.doc.record?.purpose?.note ?? null}
         edits={result.edits} onEdit={onEdit} rechecking={rechecking} />
       <details className="all-checks">
@@ -353,11 +355,14 @@ function CheckGroup({ title, checks }: { title: string; checks: Check[] }) {
       <h3>{title}</h3>
       <ol className="checks">
         {checks.map((c, i) => {
-          const why = !c.ok && reasonKey(c.name);
+          // Two kinds of "not checked": the chain did not answer, or the file for an optional field was not given.
+          const unread = !!c.unknown || c.detail === "present, not checked";
+          const why = !c.ok && !unread && reasonKey(c.name);
           return (
-            <li key={i} className={c.ok ? "pass" : "fail"}>
-              <span className="state"><Mark ok={c.ok} /> {c.ok ? t.pass : t.fail}</span>
+            <li key={i} className={unread ? "skip" : c.ok ? "pass" : "fail"}>
+              <span className="state"><Mark ok={unread ? null : c.ok} /> {unread ? t.incomplete : c.ok ? t.pass : t.fail}</span>
               <span className="mono name">{c.name}</span>
+              {c.unknown && <span className="why">{t.mech.notChecked}</span>}
               {why && <span className="why">{t.reasons[why]}</span>}
               {c.detail && <span className="mono detail">{c.detail}</span>}
             </li>

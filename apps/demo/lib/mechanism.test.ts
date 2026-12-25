@@ -38,6 +38,14 @@ test("a real receipt: every link passes, and both sides show the same values", a
   assert.equal(by.reference.chain, receipt.record.payment.x402.nonce);
 });
 
+test("a link the chain did not answer is neither a pass nor a failure", async () => {
+  const silent = (async (url: string, init: RequestInit) => (/getTransaction/.test(String(init.body)) ? new Response("{}", { status: 403 }) : rpc(url, init))) as typeof fetch;
+  const v = await withFetch(silent, () => verifyReceipt(receipt, DEVNET, null));
+  assert.equal(v.status, "incomplete");
+  const state = (doc: any, checks: any[]) => Object.fromEntries(links(doc, null, checks).map((l) => [l.key, l.ok]));
+  assert.deepEqual("checks" in v && state(receipt, v.checks), { content: true, payer: null, amount: null, destination: null, reference: null, where: null });
+});
+
 test("each edit breaks exactly the links it should, with the verifier re-run from cache", async () => {
   const f = cachingFetch(rpc);
   await check(receipt, f);

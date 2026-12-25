@@ -11,11 +11,11 @@ const recorded = read("../../../solana/fixtures/devnet-sdk-selftest-rpc.json");
 const receipt = read("../../../evidence/2026-11-26/solana-devnet-sdk-binding.json");
 const mainnetReceipt = read("../../../evidence/2026-11-26/solana-mainnet-binding.json");
 
-async function withRecordedRpc<T>(fn: () => Promise<T>): Promise<T> {
+async function withRecordedRpc<T>(fn: () => Promise<T>, answers: Record<string, (params: any[]) => unknown> = {}): Promise<T> {
   const real = globalThis.fetch;
   globalThis.fetch = (async (_url: string, init: RequestInit) => {
     const { method, params } = JSON.parse(String(init.body));
-    const result = method === "getGenesisHash" ? recorded.genesis
+    const result = method in answers ? answers[method](params) : method === "getGenesisHash" ? recorded.genesis
       : method === "getTransaction" && params[0] === recorded.tx.transaction.signatures[0] ? recorded.tx : null;
     return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result }), { headers: { "content-type": "application/json" } });
   }) as typeof fetch;
@@ -50,6 +50,29 @@ test("an altered amount is INVALID, not a transport problem", async () => {
   d.record.payment.amount = "10001";
   const v = await withRecordedRpc(() => verifyReceipt(d, DEVNET, null));
   assert.equal(v.status, "invalid");
+});
+
+test("could not check is not false: not final, not in this node, a silent node; and what fails stays invalid", async () => {
+  const state = async (answers: Record<string, (params: any[]) => unknown>, doc = receipt) => {
+    const v = await withRecordedRpc(() => verifyReceipt(doc, DEVNET, null), answers);
+    return "failure" in v ? `${v.status}: ${v.failure}` : v.status;
+  };
+  const silent = () => { throw new TypeError("fetch failed"); };
+  assert.equal(await state({ getTransaction: ([, o]) => (o.commitment === "confirmed" ? recorded.tx : null) }), "incomplete: pending");
+  assert.equal(await state({ getTransaction: () => null, getFirstAvailableBlock: () => 9 }), "incomplete: missing");
+  assert.equal(await state({ getTransaction: () => null, getFirstAvailableBlock: () => 0 }), "invalid");
+  assert.equal(await state({ getTransaction: silent }), "incomplete: unreachable");
+  assert.equal(await state({ getGenesisHash: silent }), "rpc-error: unreachable");
+  // The words of a file are not the words of the node, and a silent node does not hide a bad signature.
+  for (const words of ["RPC error HTTP 429 (transport, not a verdict on the binding)", "Failed to fetch"]) {
+    const forged = structuredClone(receipt);
+    forged.agent.statement = words;
+    assert.equal(await state({}, forged), "invalid", words);
+    assert.equal(await state({ getTransaction: silent }, forged), "invalid", words);
+    assert.equal(await state({ getGenesisHash: silent }, forged), "invalid", words);
+    forged.record.payment.locator.index = words;
+    assert.equal(await state({ getGenesisHash: silent }, forged), "bad-input", words);
+  }
 });
 
 test("mainnet without the visitor's RPC asks for one and makes no request", async () => {

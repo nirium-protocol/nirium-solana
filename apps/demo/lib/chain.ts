@@ -40,7 +40,8 @@ export function cleanRpcUrl(input: string): string | null {
   return null;
 }
 
-export type RpcFailure = "rate-limited" | "blocked" | "unreachable";
+/** Why the chain gave no answer. The last three come from the verifier: not final yet, not in this node, or shown only in part. */
+export type RpcFailure = "rate-limited" | "blocked" | "unreachable" | "pending" | "missing" | "partial";
 export class RpcError extends Error {
   kind: RpcFailure;
   constructor(kind: RpcFailure, message: string) { super(message); this.kind = kind; }
@@ -128,6 +129,7 @@ export async function lookupTransaction(signature: string, network: string, rpcU
     const tx = await rpc<RpcTx>(rpcUrl, "getTransaction", [signature, { commitment, maxSupportedTransactionVersion: 1, encoding: "jsonParsed" }])
       // -32602: the node says this cannot be a signature (wrong length), so there is nothing to find.
       .catch((e: Error) => { if (/\(code -32602\)/.test(e.message)) return null; throw e; });
+    if (tx && !tx.meta) throw new RpcError("partial", "getTransaction: the node left the result of the transaction out");
     if (tx) return readTransaction(tx, network, signature);
   }
   return null;

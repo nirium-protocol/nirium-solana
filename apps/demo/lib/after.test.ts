@@ -33,13 +33,17 @@ test("mainnet asks a node that answers browsers, or the visitor's own; devnet ne
 });
 
 test("a payment nobody could read on Solana is unread; an altered one is invalid", () => {
-  const answer = (ok: boolean, read: boolean) => ({ payment: { ok }, tx: { read } }) as unknown as Comparison;
+  const answer = (ok: boolean, read: boolean, more: object[] = []) => ({ payment: { ok, checks: ok ? [] : [{ name: "tx found and finalized", ok: false, detail: "", ...(read ? {} : { unknown: "missing" }) }, ...more] }, tx: { read } }) as unknown as Comparison;
   assert.equal(paymentState(paid, answer(true, true)), "valid");
   assert.equal(paymentState(paid, answer(false, false)), "unread");
   assert.equal(paymentState(paid, answer(false, true)), "invalid");
   const altered = structuredClone(paid);
   altered.record.payment.amount = "1";
   assert.equal(paymentState(altered, answer(false, false)), "invalid");
+  // The transaction was read and it failed on chain: that is an answer, not a silence.
+  assert.equal(paymentState(paid, answer(false, false, [{ name: "tx meta.err == null", ok: false, detail: "" }])), "invalid");
+  // The transfer was read and only the registry of the second signature did not answer.
+  assert.equal(paymentState(paid, { payment: { ok: false, checks: [{ name: "pq: key registered by payment.from before the payment", ok: false, detail: "", unknown: "rpc" }] }, tx: { read: true } } as unknown as Comparison), "unread");
 });
 
 test("both languages say the same things, and the build page only shows files the docs have", () => {

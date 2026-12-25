@@ -27,9 +27,8 @@ export async function readSide(text: string, side: Side): Promise<{ doc: Record<
   return { doc: c.doc };
 }
 
-/** A payment receipt that could not be taken to the chain is "unread", never "invalid". */
+/** A payment receipt that could not be taken to the chain is "unread", never "invalid"; one the chain contradicts is never "unread". */
 export function paymentState(doc: Record<string, any>, c: Comparison): "valid" | "invalid" | "unread" {
   if (c.payment.ok) return "valid";
-  if (!c.tx.read && checkOffline(doc).every((k) => k.ok)) return "unread";
-  return "invalid";
+  return c.payment.checks.every((k) => k.ok || k.unknown) && checkOffline(doc).every((k) => k.ok) ? "unread" : "invalid";
 }

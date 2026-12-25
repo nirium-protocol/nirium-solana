@@ -6,7 +6,8 @@ import type { Check } from "nirium-solana/verify";
 import { formatUnits, type TxView } from "./chain.ts";
 
 export type LinkKey = "content" | "payer" | "amount" | "destination" | "reference" | "where";
-export type Link = { key: LinkKey; receipt: string; chain: string | null; ok: boolean; failed: string | null };
+/** ok: null when the chain did not answer, or the check did not run: neither a pass nor a failure. */
+export type Link = { key: LinkKey; receipt: string; chain: string | null; ok: boolean | null; failed: string | null };
 
 /** Which verifier checks decide each link. A link passes only if all of its checks ran and passed. */
 const DECIDED_BY: Record<LinkKey, RegExp> = {
@@ -24,10 +25,12 @@ export function links(doc: any, tx: TxView | null, checks: Check[]): Link[] {
   const p = doc.record.payment;
   const x = tx?.transfers.find((t) => t.index === String(p.locator?.index)) ?? null;
   const usdc = (a: string) => `${formatUnits(a, p.decimals ?? 6)} USDC`;
+  const noTx = checks.some((c) => c.unknown && c.name.startsWith("tx found"));
   const pick = (key: LinkKey) => {
     const mine = checks.filter((c) => DECIDED_BY[key].test(c.name));
-    const bad = mine.find((c) => !c.ok);
-    return { ok: mine.length > 0 && !bad, failed: bad?.name ?? (mine.length ? null : "not checked") };
+    const bad = mine.find((c) => !c.ok && !c.unknown);
+    const unread = !mine.length || mine.some((c) => c.unknown) || (noTx && key !== "content");
+    return { ok: bad ? false : unread ? null : true, failed: bad?.name ?? (unread ? "not checked" : null) };
   };
   return [
     // The content link is not on chain: its right side is the hash this browser computed.

@@ -1,12 +1,12 @@
 // Types for the parts of the nirium-solana package (plain .mjs) this app uses.
 declare module "nirium-solana/verify" {
-  export type Check = { name: string; ok: boolean; detail: string };
+  /** `unknown` on a failed check: the chain could not be read in full, so nothing says that it is wrong. */
+  export type Check = { name: string; ok: boolean; detail: string; unknown?: "rpc" | "pending" | "missing" | "partial" };
   export function verifyBinding(doc: unknown, opts?: { requireSig?: boolean; requirePq?: boolean; rpc?: string }): Promise<{ ok: boolean; checks: Check[] }>;
-  export function contentSha256(record: unknown): string;
+  export function verifyBindingDocument(doc: unknown): { ok: boolean; checks: Check[] };
   export const VERSION: string;
   export const STATEMENT_PREFIX: string;
   export function bytesToBase64(b: Uint8Array): string;
-  export function ed25519Valid(keyBase58: string, message: string, signatureBase64: string): boolean;
 }
 
 declare module "nirium-solana/receipt" {
@@ -60,7 +60,7 @@ declare module "nirium-solana/ledger" {
     rows: { field: ComparedField; authorized: string; receipt: string | null; chain: string | null; equal: boolean | null }[];
     differs: ComparedField[];
     decision: { ok: boolean; checks: { name: string; ok: boolean; detail?: string }[] };
-    payment: { ok: boolean; checks: { name: string; ok: boolean; detail: string }[] };
+    payment: { ok: boolean; checks: import("nirium-solana/verify").Check[] };
     tx: { signature: string; read: boolean; slot: number | null; time: string | null };
   };
   export function compareReceipts(decision: unknown, payment: unknown, o?: { rpc?: string }): Promise<Comparison>;
