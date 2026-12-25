@@ -16,6 +16,19 @@ else from us.
 This is [Nirium](https://nirium.xyz) on Solana. Nirium started on Stellar; this repo brings the
 same receipt format and the same pre-sign policy contract to Solana.
 
+## Try it in 30 seconds
+
+Check one of our own test transfers against Solana mainnet. You need Node.js 20 or later, and no account or key:
+
+```bash
+curl -sO https://raw.githubusercontent.com/nirium-protocol/nirium-solana/main/evidence/2026-12-10/solana-mainnet-direct-memo-binding.json
+npx -y -p nirium-solana nirium-verify-svm solana-mainnet-direct-memo-binding.json
+```
+
+It prints one line per check and ends with `RESULT: VALID`. Change the amount inside the file and it ends with
+`RESULT: INVALID`. In a browser: [receipt checker](https://nirium.xyz/solana/explorer) and
+[page to sign a receipt](https://nirium.xyz/solana/sign).
+
 ## Status
 
 | Piece | Devnet | Mainnet |
@@ -25,7 +38,7 @@ same receipt format and the same pre-sign policy contract to Solana.
 | Post-quantum signature on a receipt (ML-DSA-44, `solana/verify-svm-pq.mjs`) | yes, one team self-test payment. In nirium-solana 0.5.0 | no, Solana has no registry on mainnet yet |
 | Pre-sign policy (`solana/policy/`) | yes, DENY / WAIT / ALLOW runs | yes, one team self-test purchase (ALLOWED, SIGNED) |
 | Pay and charge library (`solana/sdk/`) | yes | yes, the same purchase, with the published npm package |
-| Did a refused payment settle anyway, and decided next to paid (`solana/sdk/ledger.mjs`) | yes, on two team self-test payments. Not on npm yet | runs, no receipt of ours to try it on yet |
+| Did a refused payment settle anyway, and decided next to paid (`solana/sdk/ledger.mjs`) | yes, on two team self-test payments. From nirium-solana 0.6.0 | runs, no receipt of ours to try it on yet |
 | x402 market (`solana/market/`) | yes | live on Fly; one team self-test sale so far |
 
 Every payment listed in [`evidence/`](evidence/README.md) was made by the team to test the flow.
@@ -96,13 +109,14 @@ const receipt = await bindReceipt({ tx: settlementOf(res).transaction, network: 
 
 | Suite | Command | Network |
 |---|---|---|
-| Verifier core, 12 tests (hash, ed25519 against `node:crypto`, the full check on recorded RPC answers, altered fields) | `cd solana && npm ci && npm run test:verify` | none |
+| Verifier core and conformance vectors (hash, ed25519 against `node:crypto`, the full check on recorded RPC answers, altered fields) | `cd solana && npm ci && npm run test:verify` | none |
 | Verifier, 21 cases against real transactions | `cd solana && npm ci && node test-live.mjs` | public mainnet and devnet RPC |
-| Pre-sign policy, 38 tests | `cd solana && npm ci && npm run test:policy` | none |
-| Library and post-quantum signature, 22 tests | `cd solana && npm ci && npm run test:sdk` | one test reads the public devnet RPC |
-| Market, 7 tests | `cd solana && npm ci && cd market && npm ci && npm test` | none |
+| Pre-sign policy | `cd solana && npm ci && npm run test:policy` | none |
+| Library and post-quantum signature | `cd solana && npm ci && npm run test:sdk` | one test reads the public devnet RPC |
+| Market | `cd solana && npm ci && cd market && npm ci && npm test` | none |
 
-CI runs all of them on every pull request. The verifier fixtures point at third-party payments
+CI runs all of them on every pull request. On 25 Dec 2026 they were 152 tests and 21 live cases, all passing.
+The verifier fixtures point at third-party payments
 and are labeled as such: they test the verifier, they are not usage of this project.
 
 ## Rules this code follows

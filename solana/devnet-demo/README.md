@@ -27,7 +27,7 @@ npm install --ignore-scripts
    with devnet USDC (`4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`) in its token account.
    It does not need SOL: the facilitator is the fee payer.
 2. A payTo wallet whose devnet USDC token account **already exists**. Without it, PayAI
-   rejects with `invalid_exact_svm_recipient_ata_missing` (seen on 26-nov).
+   rejects with `invalid_exact_svm_recipient_ata_missing` (seen on 26 Nov 2026).
 
 ## Run (devnet)
 
@@ -52,7 +52,7 @@ on the server, `--network solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp` on the client
 `make-binding.mjs`, and `NIRIUM_ALLOW_MAINNET=1` on the client. It moves real funds from
 the operator's own wallet: a team self-test, never usage.
 
-## Why it is built this way (read in the 2.32.0 packages, checked on 26-nov)
+## Why it is built this way (read in the 2.32.0 packages, checked on 26 Nov 2026)
 
 - **Deterministic memo.** When the paid retry arrives, the server rebuilds the
   requirements and checks `extra` as a subset of what the client accepted
@@ -70,9 +70,9 @@ the operator's own wallet: a team self-test, never usage.
 - **The tx signature exists only after settlement** (it is the facilitator's fee-payer
   signature), so the binding is made after the `PAYMENT-RESPONSE` comes back.
 - **The verifier asks for `maxSupportedTransactionVersion: 1`.** With 0, the RPC answers
-  error -32015 for a v1 tx (checked on 26-nov).
+  error -32015 for a v1 tx (checked on 26 Nov 2026).
 
-## Tested on 26-nov (no funds moved)
+## Tested on 26 Nov 2026 (no funds moved)
 
 - Server: 402 without the header has no `extra.memo`; with the header, `extra.memo` equals
   the ref, the same on repeated calls; a malformed ref gets 400.
