@@ -46,7 +46,7 @@ export function Mechanism({ links, network, purpose, edits, onEdit, rechecking }
                 <span className="w-badge">{state}</span>
               </div>
               <div className="side right" aria-hidden="true"><span className="side-label">{m.chainLinks[l.key]}</span><span className="mono side-value">{l.chain ?? m.none}</span></div>
-              {!l.ok && <p className="wire-why">{why ? t.reasons[why] : m.notChecked}</p>}
+              {!l.ok && <p className="wire-why">{why ? t.reasons[why] : l.ok === null ? m.notChecked : l.failed}</p>}
             </li>
           );
         })}

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { classify, verifyReceipt, isChainCheck } from "./receipt.ts";
-import { readTransaction, formatUnits, cleanRpcUrl, rpcFailureOf, DEVNET, MAINNET } from "./chain.ts";
+import { asText, readTransaction, formatToken, formatUnits, cleanRpcUrl, rpcFailureOf, DEVNET, MAINNET, NETWORKS } from "./chain.ts";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const recorded = read("../../../solana/fixtures/devnet-sdk-selftest-rpc.json");
@@ -33,6 +33,20 @@ test("classify: the network comes from the receipt, and bad input is named", () 
   assert.deepEqual(classify('{"a":1}'), { kind: "invalid", reason: "not-a-receipt" });
   assert.deepEqual(classify('{"record":{"payment":{"network":"solana:unknown"}}}'), { kind: "invalid", reason: "unknown-network" });
   assert.deepEqual(classify("0x1234"), { kind: "invalid", reason: "unrecognized" });
+  for (const network of ["constructor", "__proto__", "toString"]) {
+    assert.deepEqual(classify(JSON.stringify({ record: { payment: { network } } })), { kind: "invalid", reason: "unknown-network" });
+    assert.deepEqual(classify(JSON.stringify({ version: "nirium-decision-v1", network })), { kind: "invalid", reason: "unknown-network" });
+  }
+});
+
+test("an amount is shown as USDC only for Circle's mint on that network, whatever decimals a file states", () => {
+  const usdc = NETWORKS[DEVNET].usdc;
+  assert.equal(formatToken("10000", usdc, DEVNET), "0.01 USDC");
+  assert.equal(formatToken("10000", usdc, MAINNET), `10000 (base units) ${usdc.slice(0, 6)}…${usdc.slice(-6)}`);
+  assert.equal(formatToken("10000", undefined, "solana:other"), "10000 (base units) ");
+  for (const decimals of [1e9, -1, 1.5, "6" as unknown as number]) assert.equal(formatUnits("10000", decimals), "10000");
+  assert.equal(formatToken({ a: 1 }, ["x"], DEVNET), '{"a":1} (base units) ["x"]');
+  assert.deepEqual([undefined, null, "a", 7, { b: 2 }].map(asText), ["", "", "a", "7", '{"b":2}']);
 });
 
 test("a real devnet receipt is VALID with the shared verifier, checks split receipt / chain", async () => {

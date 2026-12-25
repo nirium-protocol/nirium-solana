@@ -7,7 +7,7 @@ import { usePrefs } from "../Prefs";
 import { Mark, Steps, Ticks } from "../explorer/Explorer";
 import { AFTER_TEXT } from "@/lib/after-text.ts";
 import { paymentState, readSide, rpcFor, type ReadProblem, type Side } from "@/lib/after.ts";
-import { explorerTxUrl, formatUnits, NETWORKS } from "@/lib/chain.ts";
+import { explorerTxUrl, formatToken, NETWORKS } from "@/lib/chain.ts";
 import { fromFragment } from "@/lib/sign.ts";
 import allowed from "../../../../evidence/2026-12-23/solana-devnet-held-allowed.json" with { type: "json" };
 import paid from "../../../../evidence/2026-12-23/solana-devnet-held-payment.json" with { type: "json" };
@@ -114,9 +114,10 @@ function Table({ result: r, decision, payment }: Shown) {
   const contradicted = r.relation === "same_attempt" && r.differs.length > 0;
   const list = r.differs.map((f) => w.fields[f].toLowerCase()).join(", ");
   const said = w.said[r.outcome ?? ""] ?? w.said.other.replace("{outcome}", String(r.outcome));
-  const show = (field: string, value: string | null) => {
+  const coin = r.rows.find((x) => x.field === "asset")!;
+  const show = (field: string, value: string | null, asset: string | null) => {
     if (value === null) return w.notStated;
-    if (field === "amount") return `${formatUnits(value, decision.record.intent.decimals)} USDC`;
+    if (field === "amount") return formatToken(value, asset, r.rows[0].authorized);
     if (field === "network") return NETWORKS[value]?.name ?? value;
     if (field === "asset") return value === NETWORKS[r.rows[0].authorized]?.usdc ? "USDC" : short(value);
     return short(value);
@@ -140,9 +141,9 @@ function Table({ result: r, decision, payment }: Shown) {
             {r.rows.map((row) => (
               <tr key={row.field} className={row.equal === false ? "diff" : undefined}>
                 <th scope="row">{w.fields[row.field]}</th>
-                <td data-side={w.columns.authorized} title={row.authorized}>{show(row.field, row.authorized)}</td>
+                <td data-side={w.columns.authorized} title={row.authorized}>{show(row.field, row.authorized, coin.authorized)}</td>
                 <td data-side={r.tx.read ? w.columns.paid : w.columns.paidUnread} title={row.chain ?? row.receipt ?? ""}>
-                  {show(row.field, row.chain ?? row.receipt)}
+                  {show(row.field, row.chain ?? row.receipt, coin.chain ?? coin.receipt)}
                   {row.equal !== null && <span className={row.equal ? "pass" : "fail"}><Mark ok={row.equal} /> {row.equal ? w.same : w.different}</span>}
                   {row.field === "resource" && row.receipt !== null && r.tx.read && <span className="hint">{w.offChain}</span>}
                 </td>

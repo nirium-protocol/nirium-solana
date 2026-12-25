@@ -3,7 +3,7 @@
 // checks (never by this file). Also the edits a visitor can make to a real receipt to watch a link
 // break, re-checked with the same verifier.
 import type { Check } from "nirium-solana/verify";
-import { formatUnits, type TxView } from "./chain.ts";
+import { asText, formatToken, type TxView } from "./chain.ts";
 
 export type LinkKey = "content" | "payer" | "amount" | "destination" | "reference" | "where";
 /** ok: null when the chain did not answer, or the check did not run: neither a pass nor a failure. */
@@ -13,18 +13,17 @@ export type Link = { key: LinkKey; receipt: string; chain: string | null; ok: bo
 const DECIDED_BY: Record<LinkKey, RegExp> = {
   content: /^content_sha256 |^agent\.statement /,
   payer: /^agent\.key |^ed25519 signature|^transfer\.authority |^authority signed|^single-key/,
-  amount: /^transfer\.amount |^destination balance delta|^transfer\.mint |^transfer\.decimals /,
+  amount: /^transfer\.amount |^destination balance delta|^transfer\.mint |^transfer\.decimals |^asset is Circle USDC|^decimals ==/,
   destination: /^transfer\.destination /,
   reference: /Memo/,
   where: /^network == solana:|^tx found|^tx meta\.err|^locator\.txVersion|^ix \d+ |^top-level ix/,
 };
 
-const short = (s: string) => (s && s.length > 16 ? `${s.slice(0, 6)}…${s.slice(-6)}` : s);
+const short = (v: unknown) => { const s = asText(v); return s.length > 16 ? `${s.slice(0, 6)}…${s.slice(-6)}` : s; };
 
 export function links(doc: any, tx: TxView | null, checks: Check[]): Link[] {
   const p = doc.record.payment;
   const x = tx?.transfers.find((t) => t.index === String(p.locator?.index)) ?? null;
-  const usdc = (a: string) => `${formatUnits(a, p.decimals ?? 6)} USDC`;
   const noTx = checks.some((c) => c.unknown && c.name.startsWith("tx found"));
   const pick = (key: LinkKey) => {
     const mine = checks.filter((c) => DECIDED_BY[key].test(c.name));
@@ -34,9 +33,9 @@ export function links(doc: any, tx: TxView | null, checks: Check[]): Link[] {
   };
   return [
     // The content link is not on chain: its right side is the hash this browser computed.
-    { key: "content", receipt: short(doc.content_sha256), chain: short(checks.find((c) => c.name.startsWith("content_sha256"))?.detail.match(/computed=(\w+)/)?.[1] ?? ""), ...pick("content") },
+    { key: "content", receipt: short(doc.content_sha256), chain: short(checks.find((c) => c.name.startsWith("content_sha256"))?.detail.match(/ computed=(\w+)$/)?.[1] ?? ""), ...pick("content") },
     { key: "payer", receipt: short(doc.agent?.key ?? p.from), chain: x ? short(x.from) : null, ...pick("payer") },
-    { key: "amount", receipt: usdc(p.amount), chain: x ? usdc(x.amount) : null, ...pick("amount") },
+    { key: "amount", receipt: formatToken(p.amount, p.asset, p.network), chain: x ? formatToken(x.amount, x.mint, p.network) : null, ...pick("amount") },
     { key: "destination", receipt: short(p.to), chain: x?.to ? short(x.to) : null, ...pick("destination") },
     { key: "reference", receipt: p.x402?.nonce ?? p.memo ?? "", chain: tx?.memos.length ? tx.memos.join(", ") : null, ...pick("reference") },
     { key: "where", receipt: short(p.tx), chain: tx ? `slot ${tx.slot}` : null, ...pick("where") },

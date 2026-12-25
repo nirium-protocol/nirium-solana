@@ -6,12 +6,13 @@
 export const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 export const MAINNET = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
 
-export const NETWORKS: Record<string, { name: "devnet" | "mainnet"; rpc: string; usdc: string; cluster: string }> = {
+// No prototype: a receipt names its network, and "constructor" is not one.
+export const NETWORKS: Record<string, { name: "devnet" | "mainnet"; rpc: string; usdc: string; cluster: string }> = Object.setPrototypeOf({
   [DEVNET]: { name: "devnet", rpc: "https://api.devnet.solana.com", usdc: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", cluster: "?cluster=devnet" },
   // The public mainnet RPC answers 403 to any request that carries an Origin header, which every
   // browser sends. In a browser, mainnet goes through MAINNET_BROWSER_RPC or a URL the visitor brings.
   [MAINNET]: { name: "mainnet", rpc: "https://api.mainnet-beta.solana.com", usdc: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", cluster: "" },
-};
+}, null);
 
 /** A public mainnet node, run by an independent company, that does answer browsers. It only keeps
  *  recent payments (about a day, measured 23 Dec 2026), so "not there" never means "not real". */
@@ -135,11 +136,21 @@ export async function lookupTransaction(signature: string, network: string, rpcU
   return null;
 }
 
-/** "10000" with 6 decimals -> "0.01". */
+/** Any value of a file as text a page can show: an object where text should be must not break the page. */
+export const asText = (v: unknown): string => (typeof v === "string" ? v : v === undefined || v === null ? "" : JSON.stringify(v) ?? "");
+
+/** "10000" with 6 decimals -> "0.01". Decimals that no token can have leave the amount as it came. */
 export function formatUnits(amount: string, decimals: number | null): string {
-  if (decimals === null || !/^\d+$/.test(amount)) return amount;
+  if (decimals === null || !Number.isInteger(decimals) || decimals < 0 || decimals > 255 || !/^\d+$/.test(amount)) return amount;
   const s = amount.padStart(decimals + 1, "0");
   const whole = s.slice(0, s.length - decimals);
   const frac = s.slice(s.length - decimals).replace(/0+$/, "");
   return frac ? `${whole}.${frac}` : whole;
+}
+
+/** An amount with its coin. USDC is only the one Circle issues on that network, with its 6 decimals, whatever a file says; any other coin stays in base units. */
+export function formatToken(amount: unknown, asset: unknown, network: string): string {
+  if (typeof asset === "string" && asset === NETWORKS[network]?.usdc) return `${formatUnits(asText(amount), 6)} USDC`;
+  const mint = asText(asset);
+  return `${asText(amount)} (base units) ${mint.length > 16 ? `${mint.slice(0, 6)}…${mint.slice(-6)}` : mint}`;
 }

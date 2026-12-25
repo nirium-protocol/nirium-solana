@@ -15,7 +15,7 @@ import { fromFragment } from "@/lib/sign.ts";
 import heroReceipt from "../../../../evidence/2026-11-27/solana-devnet-market-fly-binding.json" with { type: "json" };
 import { fetchCid, type Attempt } from "@/lib/ipfs.ts";
 import { classify, classifyDoc, verifyReceipt, checkOffline, isChainCheck, reasonKey, FOREIGN_URL, type Verdict } from "@/lib/receipt.ts";
-import { DEVNET, MAINNET, MAINNET_BROWSER_RPC, NETWORKS, cleanRpcUrl, explorerTxUrl, formatUnits, lookupTransaction, rpcFailureOf, type RpcFailure, type TxView } from "@/lib/chain.ts";
+import { DEVNET, MAINNET, MAINNET_BROWSER_RPC, NETWORKS, cleanRpcUrl, explorerTxUrl, asText, formatToken, formatUnits, lookupTransaction, rpcFailureOf, type RpcFailure, type TxView } from "@/lib/chain.ts";
 import type { Check } from "nirium-solana/verify";
 import { verifyDecision } from "nirium-solana/decision";
 import { links, edit, cachingFetch, withFetch, type Edit } from "@/lib/mechanism.ts";
@@ -336,7 +336,7 @@ function ResultView({ result, onEdit, rechecking }: { result: Result; onEdit: (e
       <p className={`verdict ${v.status}`}><Mark ok={v.status === "incomplete" ? null : v.status === "valid"} /> {label} <span className="net">{NETWORKS[result.network].name}</span>{result.edits.length > 0 && <span className="net edited">{t.mech.edited}</span>}</p>
       <p>{result.edits.length ? t.mech.editedLead : lead}</p>
       {pq.length > 0 && !pq.some((c) => c.unknown) && <p className={`source ${pq.every((c) => c.ok) ? "pass" : "warn"}`}><Mark ok={pq.every((c) => c.ok)} /> {pq.every((c) => c.ok) ? t.pqPass : t.pqFail}</p>}
-      <Mechanism links={links(result.doc, result.tx, v.checks)} network={NETWORKS[result.network].name} purpose={result.doc.record?.purpose?.note ?? null}
+      <Mechanism links={links(result.doc, result.tx, v.checks)} network={NETWORKS[result.network].name} purpose={asText(result.doc.record?.purpose?.note) || null}
         edits={result.edits} onEdit={onEdit} rechecking={rechecking} />
       <details className="all-checks">
         <summary>{t.mech.allChecks.replace("{n}", String(v.checks.length))}</summary>
@@ -420,24 +420,26 @@ export function DecisionResult({ result }: { result: Extract<Result, { kind: "de
   const { t } = usePrefs();
   const r = result.doc.record ?? {};
   const i = r.intent ?? {};
-  const outcome = String(r.decision?.outcome ?? "");
-  const lead = !result.ok ? t.decision.invalidLead : outcome === "DENY" ? t.decision.deny : outcome === "WAIT" ? t.decision.wait : t.decision.other;
+  const outcome = asText(r.decision?.outcome);
+  // Only the hash is signed here: whatever was decided, by whom and for how much is not in the file.
+  const hashOnly = result.ok && !result.doc.record;
+  const lead = hashOnly ? t.decision.hashOnly : !result.ok ? t.decision.invalidLead : outcome === "DENY" ? t.decision.deny : outcome === "WAIT" ? t.decision.wait : t.decision.other;
   return (
     <div>
       <SourceLine source={result.source} />
-      <p className={`verdict ${result.ok ? "valid" : "invalid"}`}><Mark ok={result.ok} /> {result.ok ? t.valid : t.invalid} <span className="net">{NETWORKS[result.network].name}</span><span className="net">{outcome}</span></p>
+      <p className={`verdict ${hashOnly ? "incomplete" : result.ok ? "valid" : "invalid"}`}><Mark ok={hashOnly ? null : result.ok} /> {hashOnly ? t.partial : result.ok ? t.valid : t.invalid} <span className="net">{NETWORKS[result.network].name}</span>{outcome && <span className="net">{outcome}</span>}</p>
       <p>{lead}</p>
-      <dl className="facts mono">
+      {!hashOnly && <dl className="facts mono">
         <dt>{t.decision.outcome}</dt><dd>{outcome}</dd>
-        {r.decision?.reason && <><dt>{t.decision.reason}</dt><dd>{r.decision.reason}</dd></>}
-        {r.decision?.policyVersion && <><dt>{t.decision.policy}</dt><dd>{r.decision.policyVersion}</dd></>}
-        <dt>{t.decision.amount}</dt><dd>{formatUnits(String(i.amount ?? ""), typeof i.decimals === "number" ? i.decimals : null)} USDC</dd>
-        <dt>{t.decision.to}</dt><dd title={i.to}>{short(String(i.to ?? ""))}</dd>
-        <dt>{t.decision.from}</dt><dd title={i.from}>{short(String(i.from ?? ""))}</dd>
-        <dt>{t.decision.resource}</dt><dd>{String(i.resource ?? "")}</dd>
-        {r.purpose?.note && <><dt>{t.decision.purpose}</dt><dd>{r.purpose.note}</dd></>}
-        {r.purpose?.ref && <><dt>{t.decision.ref}</dt><dd>{r.purpose.ref}</dd></>}
-      </dl>
+        {r.decision?.reason && <><dt>{t.decision.reason}</dt><dd>{asText(r.decision.reason)}</dd></>}
+        {r.decision?.policyVersion && <><dt>{t.decision.policy}</dt><dd>{asText(r.decision.policyVersion)}</dd></>}
+        <dt>{t.decision.amount}</dt><dd>{formatToken(i.amount, i.asset, result.network)}</dd>
+        <dt>{t.decision.to}</dt><dd title={asText(i.to)}>{short(asText(i.to))}</dd>
+        <dt>{result.ok ? t.decision.from : t.decision.fromUnsigned}</dt><dd title={asText(i.from)}>{short(asText(i.from))}</dd>
+        <dt>{t.decision.resource}</dt><dd>{asText(i.resource)}</dd>
+        {r.purpose?.note && <><dt>{t.decision.purpose}</dt><dd>{asText(r.purpose.note)}</dd></>}
+        {r.purpose?.ref && <><dt>{t.decision.ref}</dt><dd>{asText(r.purpose.ref)}</dd></>}
+      </dl>}
       {result.ok && result.doc.record && <After key={result.doc.content_sha256} doc={result.doc} network={result.network} rpc={result.rpc} />}
       <p className="note">{t.decision.noChain}</p>
       <CheckGroup title={t.groupReceipt} checks={result.checks} />

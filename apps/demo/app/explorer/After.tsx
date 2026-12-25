@@ -7,7 +7,7 @@ import { checkDecisionOnLedger, type LedgerAnswer } from "nirium-solana/ledger";
 import { usePrefs } from "../Prefs";
 import { AFTER_TEXT } from "@/lib/after-text.ts";
 import { rpcFor } from "@/lib/after.ts";
-import { explorerTxUrl, formatUnits } from "@/lib/chain.ts";
+import { explorerTxUrl, formatToken } from "@/lib/chain.ts";
 import { toFragment } from "@/lib/sign.ts";
 
 const TONE = { not_observed: "valid", observed: "found", unknown: "incomplete" } as const;
@@ -52,7 +52,7 @@ export function After({ doc, network, rpc }: { doc: Record<string, any>; network
                 <summary>{w.related} ({a.related.length})</summary>
                 <ul>{a.related.map((r) => (
                   <li key={r.tx}>
-                    <a href={explorerTxUrl(r.tx, network)} target="_blank" rel="noreferrer">{formatUnits(r.amount, 6)} USDC · {when(r.time)} ↗</a>
+                    <a href={explorerTxUrl(r.tx, network)} target="_blank" rel="noreferrer">{formatToken(r.amount, r.asset, network)} · {when(r.time)} ↗</a>
                     <span className="mono">{r.memo ?? "—"}</span>
                     <span className="hint">{w.relatedDiffers.replace("{fields}", fields(r.differs))}</span>
                   </li>
