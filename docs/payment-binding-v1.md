@@ -128,5 +128,5 @@ Inside `record`, covered by `content_sha256`, checked when present
 
 ## What it does not prove
 
-The chain proves the transfer. The receipt adds who declared it and what it was for (`purpose`).
+The chain proves the transfer. The receipt adds which key declared it and what it was for (`purpose`).
 It does not prove that the goods or service were delivered.

@@ -3,7 +3,7 @@
 // payment is built and decided by the published library in this tab (lib/practice.ts); nothing is
 // sent to Solana or to Nirium.
 import { useRef, useState } from "react";
-import Link from "next/link";
+import Link from "../Link";
 import { usePrefs } from "../Prefs";
 import { DecisionResult } from "../explorer/Explorer";
 import { DEVNET, formatUnits, rpcFailureOf } from "@/lib/chain.ts";

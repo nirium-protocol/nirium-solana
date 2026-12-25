@@ -6,7 +6,7 @@
 // Forensic Explorer (Prova-Solana/Prova, Apache-2.0): one input that detects what was pasted, then a
 // detail view. No code or text was copied from it.
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "../Link";
 import { usePrefs } from "../Prefs";
 import { Paper } from "../Paper";
 import { PAGE_TEXT } from "@/lib/page-text.ts";
