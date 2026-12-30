@@ -46,7 +46,8 @@
     "policy/payto-proof.mjs",
     "verify-svm-core.mjs",
     "verify-svm-pq.mjs",
-    "verify-svm-receipt.mjs"
+    "verify-svm-receipt.mjs",
+    "NOTICE"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs policy/test/*.test.mjs sdk/test/*.test.mjs",
