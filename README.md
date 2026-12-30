@@ -142,4 +142,4 @@ history before that date was kept, so early commits mention both chains. Avalanc
 
 ## License
 
-[Apache-2.0](LICENSE)
+[Apache-2.0](LICENSE). You can use, change and share this code and its docs. When you share them, changed or not, keep the license and the credit in [NOTICE](NOTICE).
